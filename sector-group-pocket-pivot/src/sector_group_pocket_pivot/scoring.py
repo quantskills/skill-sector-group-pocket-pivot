@@ -3,12 +3,106 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from itertools import pairwise
-from math import isfinite
+from math import isfinite, log10
 
 import pandas as pd
 
 from .models import BaseResult, PivotContext, QualityComponents
+
+
+@dataclass(frozen=True)
+class GroupScoreContext:
+    """Point-in-time inputs for one industry's strength score."""
+
+    industry_rates: tuple[float, ...]
+    sector_rate: float
+    market_rate: float
+    rate_multiple: float | None
+    fisher_pvalue: float | None
+    median_quality: float
+    breadth: float
+    price_confirmation_components: tuple[float, float, float]
+    breadth_values: tuple[float, ...] = ()
+    rate_multiple_nodes: tuple[tuple[float, float], ...] = (
+        (1.0, 0.0), (2.0, 60.0), (4.0, 85.0), (8.0, 100.0)
+    )
+
+
+@dataclass(frozen=True)
+class GroupScore:
+    trigger_rate: float
+    market_excess: float
+    median_quality: float
+    breadth: float
+    price_confirmation: float
+    price_confirmation_components: tuple[float, float, float]
+    total: float
+
+
+def average_rank_percentile(value: float, population: Sequence[float]) -> float:
+    values = tuple(sorted(float(item) for item in population if isfinite(float(item))))
+    if not values:
+        return 50.0
+    ranks: list[int] = [index + 1 for index, item in enumerate(values) if item < value]
+    ties: list[int] = [index + 1 for index, item in enumerate(values) if item == value]
+    if not ties:
+        rank = len(ranks) + 1
+    else:
+        rank = sum(ties) / len(ties)
+    return (rank - 0.5) / len(values) * 100.0
+
+
+def _market_excess(context: GroupScoreContext) -> float:
+    rate_score = 0.0
+    if context.rate_multiple is not None and isfinite(context.rate_multiple):
+        rate_score = interpolate_score(context.rate_multiple, context.rate_multiple_nodes)
+    p_score = 0.0
+    if context.fisher_pvalue is not None and 0.0 < context.fisher_pvalue <= 1.0:
+        p_score = interpolate_score(
+            -log10(context.fisher_pvalue),
+            ((0.0, 0.0), (1.0, 50.0), (2.0, 75.0), (3.0, 90.0), (5.0, 100.0)),
+        )
+    return (rate_score + p_score) / 2.0
+
+
+def score_group(context: GroupScoreContext) -> GroupScore | None:
+    """Score an industry from fixed-date group diagnostics.
+
+    A one-industry population is intentionally treated as isolated rather than
+    as evidence of group strength, so it has no group score.
+    """
+    if len(context.industry_rates) <= 1:
+        return None
+    trigger_rate = average_rank_percentile(context.sector_rate, context.industry_rates)
+    breadth = (
+        average_rank_percentile(context.breadth, context.breadth_values)
+        if context.breadth_values
+        else max(0.0, min(100.0, context.breadth * 100.0))
+    )
+    components = tuple(
+        max(0.0, min(100.0, float(value))) for value in context.price_confirmation_components
+    )
+    components = (components[0], components[1], components[2])
+    price_confirmation = sum(components) / 3.0
+    total = round(
+        0.30 * trigger_rate
+        + 0.25 * _market_excess(context)
+        + 0.20 * context.median_quality
+        + 0.15 * breadth
+        + 0.10 * price_confirmation,
+        6,
+    )
+    return GroupScore(
+        trigger_rate=round(trigger_rate, 6),
+        market_excess=round(_market_excess(context), 6),
+        median_quality=round(context.median_quality, 6),
+        breadth=round(breadth, 6),
+        price_confirmation=round(price_confirmation, 6),
+        price_confirmation_components=components,
+        total=total,
+    )
 
 
 def interpolate_score(value: float, nodes: Sequence[tuple[float, float]]) -> float:
