@@ -51,7 +51,8 @@ def _rules(context: PivotContext) -> tuple[PivotRules, tuple[FailureReason, ...]
     priority = context.failure_priority
     if priority is None:
         priority = getattr(configured, "failure_priority", None)
-    return pivot, tuple(priority or _FAILURE_PRIORITY)
+    selected = tuple(priority or ())
+    return pivot, selected + tuple(reason for reason in _FAILURE_PRIORITY if reason not in selected)
 
 
 def _base_rows(panel: pd.DataFrame, base: BaseResult | None, analysis_position: int) -> pd.DataFrame:
@@ -116,7 +117,14 @@ def detect_pocket_pivot(context: PivotContext) -> PivotResult:
         "prior_volume_ma20", "ma10", "ma20", "raw_amount", "prior_amount_ma20",
     }
     if not required_columns.issubset(panel.columns):
-        failures.add(FailureReason.INSUFFICIENT_DATA)
+        return PivotResult(
+            symbol=context.symbol,
+            analysis_date="",
+            primary_failure_reason=FailureReason.INSUFFICIENT_DATA,
+            all_failure_reasons=(FailureReason.INSUFFICIENT_DATA,),
+            base=context.base,
+            eligible=context.eligible,
+        )
     if not context.data_sufficient:
         failures.add(FailureReason.INSUFFICIENT_DATA)
     if not context.eligible:
@@ -183,6 +191,8 @@ def detect_pocket_pivot(context: PivotContext) -> PivotResult:
     extension10 = close / ma10 - 1.0 if _finite(close) and _finite(ma10) and ma10 else inf
     extension20 = close / ma20 - 1.0 if _finite(close) and _finite(ma20) and ma20 else inf
     if (
+        extension10 < pivot.min_ma10_extension
+        or
         extension10 > pivot.max_ma10_extension
         or extension20 > pivot.max_ma20_extension
         or prior_extension > pivot.max_prior_base_extension

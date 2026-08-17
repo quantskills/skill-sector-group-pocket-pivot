@@ -115,6 +115,73 @@ def test_position_extension_is_a_hard_gate(valid_context: PivotContext) -> None:
     assert result.is_strict is False
 
 
+@pytest.mark.parametrize(
+    "field",
+    [
+        "min_ma10_extension",
+        "max_ma10_extension",
+        "max_ma20_extension",
+        "max_prior_base_extension",
+    ],
+)
+def test_position_gate_accepts_exact_configured_boundary(
+    valid_context: PivotContext, field: str
+) -> None:
+    row = valid_context.panel.loc[20]
+    extensions = {
+        "min_ma10_extension": row["adjusted_close"] / row["ma10"] - 1.0,
+        "max_ma10_extension": row["adjusted_close"] / row["ma10"] - 1.0,
+        "max_ma20_extension": row["adjusted_close"] / row["ma20"] - 1.0,
+        "max_prior_base_extension": row["adjusted_close"] / row["ma20"] - 1.0,
+    }
+    if field == "max_prior_base_extension":
+        extensions[field] = (
+            valid_context.panel.loc[19, "adjusted_close"] / valid_context.base.base_high - 1.0
+        )
+    context = replace(valid_context, rules=replace(valid_context.rules, **{field: extensions[field]}))
+
+    result = detect_pocket_pivot(context)
+
+    assert FailureReason.OVER_EXTENDED not in result.all_failure_reasons
+
+
+def test_min_ma10_extension_below_boundary_is_rejected(valid_context: PivotContext) -> None:
+    row = valid_context.panel.loc[20]
+    extension = row["adjusted_close"] / row["ma10"] - 1.0
+    context = replace(
+        valid_context,
+        rules=replace(valid_context.rules, min_ma10_extension=extension + 1e-9),
+    )
+
+    result = detect_pocket_pivot(context)
+
+    assert result.primary_failure_reason is FailureReason.OVER_EXTENDED
+
+
+def test_missing_required_columns_return_insufficient_data(valid_context: PivotContext) -> None:
+    context = replace(valid_context, panel=valid_context.panel.drop(columns="adjusted_close"))
+
+    result = detect_pocket_pivot(context)
+
+    assert result.primary_failure_reason is FailureReason.INSUFFICIENT_DATA
+    assert result.all_failure_reasons == (FailureReason.INSUFFICIENT_DATA,)
+    assert result.signal_type is None
+
+
+def test_partial_failure_priority_override_preserves_unlisted_failures(
+    invalid_context: PivotContext,
+) -> None:
+    context = replace(
+        invalid_context,
+        failure_priority=(FailureReason.LOW_VOLUME_RATIO,),
+    )
+
+    result = detect_pocket_pivot(context)
+
+    assert result.primary_failure_reason is FailureReason.LOW_VOLUME_RATIO
+    assert FailureReason.WEAK_PRICE_ACTION in result.all_failure_reasons
+
+
 def test_ma_reclaim_is_typed_before_in_base(valid_context: PivotContext) -> None:
     valid_context.panel.loc[20, "adjusted_close"] = 100.5
     valid_context.panel.loc[20, "adjusted_return"] = 0.03

@@ -51,3 +51,25 @@ Scope: strict stock-level pocket-pivot detection, failure-priority handling, and
 ## Notes
 
 The environment could not initialize uv's default cache under the restricted filesystem. Verification used the task-local `/tmp/pocket-pivot-uv-cache`; no project files or external state were affected.
+
+## Task 7 fix round 1
+
+Date: 2026-08-17
+
+### Review findings addressed
+
+- Enforced `min_ma10_extension` as the lower position hard gate; equality remains valid.
+- Returned a canonical `INSUFFICIENT_DATA` result before reading dependent columns when required panel columns are missing.
+- Extended partial custom failure-priority overrides with the omitted contract priorities, so every detected failure remains in `all_failure_reasons`.
+- Added exact-boundary coverage for the MA10 lower bound, MA10/MA20 upper bounds, and prior-base extension, plus regression tests for the missing-column and partial-priority cases.
+
+### Verification
+
+- `UV_CACHE_DIR=/tmp/pocket-pivot-uv-cache uv run pytest sector-group-pocket-pivot/tests/unit/test_pivots.py -q`
+  - `20 passed`
+- `UV_CACHE_DIR=/tmp/pocket-pivot-uv-cache uv run pytest -q`
+  - `93 passed`
+- `UV_CACHE_DIR=/tmp/pocket-pivot-uv-cache uv run ruff check sector-group-pocket-pivot/src sector-group-pocket-pivot/tests`
+  - `All checks passed!`
+- `git diff --check`
+  - passed
