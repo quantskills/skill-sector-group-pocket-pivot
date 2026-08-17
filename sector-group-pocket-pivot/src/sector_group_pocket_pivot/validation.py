@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
-from jsonschema import ValidationError, validate
+from jsonschema import validate
 
 from .config import load_config
-from .errors import ConfigurationError
 from .pipeline import run_scan
 from .reporting import build_sector_summary, render_markdown
 
@@ -20,6 +20,7 @@ _CONFIG = _ROOT / "config" / "defaults.yml"
 _SCHEMA = _ROOT / "references" / "output.schema.json"
 _GOLDEN = _ROOT / "tests" / "golden"
 _DATE = "20260812"
+_CHECK_NAMES = ("config", "fixture_pipeline", "schema", "causality", "golden_hashes")
 
 
 @dataclass(frozen=True)
@@ -142,21 +143,26 @@ def _golden_hash_check(artifacts: dict[str, bytes]) -> bool:
 
 def validate_offline() -> ValidationResult:
     """Run all named checks without credentials, network, or wall-clock data."""
-    artifacts = _artifacts()
-    checks: dict[str, bool] = {}
-    try:
-        load_config(_CONFIG)
-        checks["config"] = True
-    except (ConfigurationError, OSError, TypeError, ValueError):
-        checks["config"] = False
-    for name, check in (("fixture_pipeline", _fixture_pipeline_check),
-                        ("schema", lambda: _schema_check(artifacts)),
-                        ("causality", _causality_check),
-                        ("golden_hashes", lambda: _golden_hash_check(artifacts))):
+    checks = {name: False for name in _CHECK_NAMES}
+
+    def run_check(check: Callable[[], object]) -> bool:
         try:
-            checks[name] = check()
-        except (ConfigurationError, OSError, TypeError, ValueError, ValidationError):
-            checks[name] = False
+            return bool(check())
+        except Exception:  # noqa: BLE001 - validation must report, never abort.
+            return False
+
+    # Keep this independent from artifact generation so a broken artifact or fixture
+    # cannot hide whether the configuration itself is valid.
+    checks["config"] = run_check(lambda: load_config(_CONFIG) is not None)
+    checks["fixture_pipeline"] = run_check(_fixture_pipeline_check)
+    try:
+        artifacts = _artifacts()
+    except Exception:  # noqa: BLE001 - artifact failures become failed checks.
+        artifacts = {}
+    if artifacts:
+        checks["schema"] = run_check(lambda: _schema_check(artifacts))
+        checks["golden_hashes"] = run_check(lambda: _golden_hash_check(artifacts))
+    checks["causality"] = run_check(_causality_check)
     return ValidationResult(passed=all(checks.values()), checks=checks, artifacts=artifacts)
 
 

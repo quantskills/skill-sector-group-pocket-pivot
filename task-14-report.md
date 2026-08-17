@@ -23,3 +23,20 @@ git diff --check: passed
 ```
 
 The skipped test is the existing opt-in PandaData online smoke test. Implemented under the requested Luna medium scope.
+
+## Task 14 fix round 1
+
+Hardened `validate_offline()` so configuration, fixture, artifact-generation, schema,
+causality, and golden-check failures are contained and reported as failed validation
+checks. The result always includes the five named check keys, and the config check runs
+independently of artifact generation. Added a regression covering malformed config and a
+broken fixture.
+
+Verification:
+
+```text
+Focused golden tests: 4 passed
+Full test suite: 168 passed, 1 skipped
+Ruff: All checks passed
+git diff --check: passed
+```
