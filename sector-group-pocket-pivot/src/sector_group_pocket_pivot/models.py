@@ -53,6 +53,47 @@ class BaseResult:
 
 
 @dataclass(frozen=True)
+class PivotContext:
+    """Immutable inputs for one stock's signal-day pivot decision.
+
+    The dataframe itself is intentionally not copied: callers may keep the
+    canonical panel as their source of truth, while this frozen envelope
+    prevents the decision's selected row/base/rules from being reassigned.
+    """
+
+    panel: object
+    analysis_index: object
+    base: BaseResult | None
+    rules: object
+    symbol: str = ""
+    eligible: bool = True
+    data_sufficient: bool = True
+    corporate_action_valid: bool = True
+    failure_priority: tuple[FailureReason, ...] | None = None
+
+    @property
+    def analysis_row(self) -> object:
+        panel = self.panel
+        if self.analysis_index in panel.index:
+            return panel.loc[self.analysis_index]
+        return panel.iloc[int(self.analysis_index)]
+
+    @property
+    def historical_rows(self) -> object:
+        panel = self.panel
+        position = panel.index.get_loc(self.analysis_index)
+        return panel.iloc[: int(position)]
+
+    @property
+    def selected_base(self) -> BaseResult | None:
+        return self.base
+
+    @property
+    def historical_indicator_rows(self) -> object:
+        return self.historical_rows
+
+
+@dataclass(frozen=True)
 class QualityComponents:
     volume_strength: float
     close_quality: float
@@ -73,6 +114,9 @@ class PivotResult:
     quality: QualityComponents | None = None
     base: BaseResult | None = None
     eligible: bool = False
+    is_strict: bool = False
+    volume_to_max_down_volume: float = float("nan")
+    max_down_volume: float = float("nan")
 
 
 @dataclass(frozen=True)
