@@ -45,4 +45,12 @@ All checks passed!
 
 UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run pytest sector-group-pocket-pivot/tests -q
 128 passed in 4.92s
+
+## Task 10 fix round 2
+
+Addressed the remaining scoring review findings:
+
+- Fisher `p=0` now uses `max(p, 1e-12)` before `-log10` scoring, so the clipped p-score is 100.
+- Current participation is normalized against the specified 30% target before the 60/40 breadth blend; both breadth components are scored on the 0–100 scale.
+- Added edge regressions for zero Fisher p-values and participation below, at, and above the target.
 ```
