@@ -3,13 +3,33 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from sector_group_pocket_pivot.cli import _range_calendar_dates, main
 
 
 def test_cli_rejects_incomplete_date_range(capsys) -> None:
-    code = main(["scan", "--start-date", "20260801"])
-    assert code == 2
+    with pytest.raises(SystemExit) as error:
+        main(["scan", "--start-date", "20260801"])
+    assert error.value.code == 2
     assert "--end-date" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", ["scan", "event-study"])
+def test_cli_rejects_inverted_date_range_with_argparse_error(command: str, tmp_path: Path, capsys) -> None:
+    arguments = [
+        command,
+        "--start-date",
+        "20260812",
+        "--end-date",
+        "20260801",
+    ]
+    arguments.extend(["--offline-fixture", str(tmp_path)])
+
+    with pytest.raises(SystemExit) as error:
+        main(arguments)
+
+    assert error.value.code == 2
+    assert "--start-date must not be later than --end-date" in capsys.readouterr().err
 
 
 def test_cli_rejects_single_csv_as_offline_fixture(tmp_path: Path, capsys) -> None:

@@ -40,3 +40,18 @@ Full test suite: 162 passed, 1 skipped
 Ruff: All checks passed
 git diff --check: passed
 ```
+
+## Task 13 fix round 2
+
+Closed the inverted date-range review finding for the Luna medium scope:
+
+- `_date_args` now rejects `--start-date` later than `--end-date` through argparse for both `scan` and `event-study`, yielding an error and code 2 before fixture or online work begins.
+- Added a parametrized CLI regression covering both commands.
+
+Verification:
+
+```text
+Focused CLI tests: 8 passed
+Ruff: All checks passed
+git diff --check: passed
+```

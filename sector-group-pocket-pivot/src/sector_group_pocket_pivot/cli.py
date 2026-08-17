@@ -55,9 +55,11 @@ def _range_calendar_dates(calendar: pd.DataFrame, start: str, end: str) -> list[
 
 def _date_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     if bool(args.date) == bool(args.start_date or args.end_date):
-        raise ValueError("provide either --date or both --start-date and --end-date")
+        parser.error("provide either --date or both --start-date and --end-date")
     if bool(args.start_date) != bool(args.end_date):
-        raise ValueError("--start-date requires --end-date and vice versa")
+        parser.error("--start-date requires --end-date and vice versa")
+    if args.start_date and args.end_date and args.start_date > args.end_date:
+        parser.error("--start-date must not be later than --end-date")
 
 
 def _date(value: str) -> str:
