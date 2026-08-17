@@ -26,7 +26,10 @@ class GroupScoreContext:
     price_confirmation_components: tuple[float, float, float]
     breadth_values: tuple[float, ...] = ()
     rate_multiple_nodes: tuple[tuple[float, float], ...] = (
-        (1.0, 0.0), (2.0, 60.0), (4.0, 85.0), (8.0, 100.0)
+        (1.0, 0.0),
+        (2.0, 60.0),
+        (4.0, 85.0),
+        (8.0, 100.0),
     )
     three_day_coverage: float = 0.0
 
@@ -215,10 +218,15 @@ def score_pivot(context: PivotContext) -> QualityComponents:
         diagnostics.get("intraday_range_ratio", float("nan")),
         diagnostics.get("latest_range_ratio", float("nan")),
     ]
-    contraction = sum(
-        _mapped(float(value), score.contraction_nodes if index < 3 else score.latest_range_nodes)
-        for index, value in enumerate(contraction_values)
-    ) / 4.0
+    contraction = (
+        sum(
+            _mapped(
+                float(value), score.contraction_nodes if index < 3 else score.latest_range_nodes
+            )
+            for index, value in enumerate(contraction_values)
+        )
+        / 4.0
+    )
 
     close_value = _float(row, "adjusted_close")
     ma10_extension = max(0.0, close_value / _float(row, "ma10") - 1.0)
@@ -232,7 +240,9 @@ def score_pivot(context: PivotContext) -> QualityComponents:
 
     liquidity = _liquidity_quality(row, history)
     components = [volume, close, contraction, position, liquidity]
-    total = round(sum(weight * value for weight, value in zip(score.quality_weights, components)), 6)
+    total = round(
+        sum(weight * value for weight, value in zip(score.quality_weights, components)), 6
+    )
     return QualityComponents(
         volume_strength=round(volume, 6),
         close_quality=round(close, 6),

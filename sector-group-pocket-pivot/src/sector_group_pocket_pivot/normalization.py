@@ -47,10 +47,9 @@ def _raise_if_invalid_ohlc(frame: pd.DataFrame) -> None:
     prices = frame.loc[:, _PRICE_COLUMNS]
     if prices.isna().any().any() or (prices <= 0).any().any():
         raise DataContractError("OHLC prices must be positive and non-null")
-    if (
-        (frame["high"] < frame[["open", "close", "low"]].max(axis=1)).any()
-        or (frame["low"] > frame[["open", "close", "high"]].min(axis=1)).any()
-    ):
+    if (frame["high"] < frame[["open", "close", "low"]].max(axis=1)).any() or (
+        frame["low"] > frame[["open", "close", "high"]].min(axis=1)
+    ).any():
         raise DataContractError("high/low are inconsistent with OHLC prices")
 
 
@@ -181,7 +180,10 @@ def corporate_action_mismatch_symbols(
         }
     )
     close_factor = factors["close"]
-    mismatch = factors.sub(close_factor, axis=0).abs().div(close_factor.abs(), axis=0).max(axis=1) > factor_tolerance
+    mismatch = (
+        factors.sub(close_factor, axis=0).abs().div(close_factor.abs(), axis=0).max(axis=1)
+        > factor_tolerance
+    )
     raw_high = merged[[f"{column}_raw" for column in ("open", "high", "low", "close")]].max(axis=1)
     raw_low = merged[[f"{column}_raw" for column in ("open", "high", "low", "close")]].min(axis=1)
     high_tolerance = price_abs_tolerance + price_rel_tolerance * raw_high.abs()

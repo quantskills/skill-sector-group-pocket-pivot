@@ -74,7 +74,9 @@ def _inputs(gateway: Any, analysis_date: str) -> dict[str, pd.DataFrame]:
 
 def _calendar_dates(calendar: pd.DataFrame, point: pd.Timestamp) -> pd.DatetimeIndex:
     if "nature_date" in calendar.columns:
-        dates = pd.DatetimeIndex(pd.to_datetime(calendar["nature_date"], errors="coerce")).normalize()
+        dates = pd.DatetimeIndex(
+            pd.to_datetime(calendar["nature_date"], errors="coerce")
+        ).normalize()
     elif "date" in calendar.columns:
         dates = pd.DatetimeIndex(pd.to_datetime(calendar["date"], errors="coerce")).normalize()
     else:
@@ -148,12 +150,12 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
     panel = add_indicators(panel)
     trade_list = values["trade_list"].copy()
     trade_symbol_column = "symbol" if "symbol" in trade_list.columns else "stock_symbol"
-    trade_list = trade_list.loc[~trade_list[trade_symbol_column].astype(str).isin(mismatch_symbols)].copy()
+    trade_list = trade_list.loc[
+        ~trade_list[trade_symbol_column].astype(str).isin(mismatch_symbols)
+    ].copy()
     details = values["details"].copy()
     statuses = values.get("status_changes", pd.DataFrame())
-    eligible, rejected = eligible_symbols(
-        point, trade_list, details, statuses, panel, calendar
-    )
+    eligible, rejected = eligible_symbols(point, trade_list, details, statuses, panel, calendar)
     memberships = active_l2_memberships(_membership_columns(values["memberships"]), point)
     membership_by_symbol = memberships.set_index("stock_symbol")
     eligible_with_membership: list[str] = []
@@ -165,13 +167,17 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
         if symbol in membership_by_symbol.index:
             eligible_with_membership.append(symbol)
         else:
-            rejected_records.append({"symbol": symbol, "reason_code": "NO_ACTIVE_INDUSTRY_MEMBERSHIP"})
+            rejected_records.append(
+                {"symbol": symbol, "reason_code": "NO_ACTIVE_INDUSTRY_MEMBERSHIP"}
+            )
     eligible = eligible_with_membership
 
     def evaluate(symbol: str, date: pd.Timestamp) -> PivotResult | None:
-        stock_panel = panel.loc[
-            panel["symbol"].eq(symbol) & panel["date"].le(date)
-        ].sort_values("date").reset_index(drop=True)
+        stock_panel = (
+            panel.loc[panel["symbol"].eq(symbol) & panel["date"].le(date)]
+            .sort_values("date")
+            .reset_index(drop=True)
+        )
         analysis_rows = stock_panel.index[stock_panel["date"].eq(date)].tolist()
         if not analysis_rows:
             return None
@@ -191,9 +197,7 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
         )
         pivot = detect_pocket_pivot(pivot_context)
         if pivot.is_strict:
-            pivot = PivotResult(
-                **{**pivot.__dict__, "quality": score_pivot(pivot_context)}
-            )
+            pivot = PivotResult(**{**pivot.__dict__, "quality": score_pivot(pivot_context)})
         return pivot
 
     pivots: list[PivotResult] = []
@@ -203,16 +207,23 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
             rejected_records.append({"symbol": symbol, "reason_code": "MISSING_ANALYSIS_BAR"})
             continue
         if not pivot.is_strict:
-            rejected_records.append({
-                "symbol": symbol,
-                "reason_code": pivot.primary_failure_reason.value if pivot.primary_failure_reason else "NO_SIGNAL",
-            })
+            rejected_records.append(
+                {
+                    "symbol": symbol,
+                    "reason_code": pivot.primary_failure_reason.value
+                    if pivot.primary_failure_reason
+                    else "NO_SIGNAL",
+                }
+            )
         pivots.append(pivot)
 
     active = memberships.loc[memberships["stock_symbol"].isin(eligible)]
     strict_pivots = [
-        item for item in pivots
-        if item.is_strict and item.signal_type is not None and item.signal_type is not SignalType.TREND_CONTINUATION
+        item
+        for item in pivots
+        if item.is_strict
+        and item.signal_type is not None
+        and item.signal_type is not SignalType.TREND_CONTINUATION
     ]
     signal_by_symbol = {item.symbol: item for item in strict_pivots}
     all_eligible = len(eligible)
@@ -224,7 +235,11 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
         day_signals: set[str] = set()
         for symbol in eligible:
             pivot = evaluate(symbol, pd.Timestamp(signal_date))
-            if pivot is not None and pivot.is_strict and pivot.signal_type is not SignalType.TREND_CONTINUATION:
+            if (
+                pivot is not None
+                and pivot.is_strict
+                and pivot.signal_type is not SignalType.TREND_CONTINUATION
+            ):
                 day_signals.add(symbol)
                 if pivot.quality is not None:
                     signal_qualities[symbol] = pivot.quality.total
@@ -232,9 +247,7 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
     while len(signal_sets) < 3:
         signal_sets.insert(0, set())
     eligible_sets = [
-        eligible_symbols_on_date(
-            pd.Timestamp(date), eligible, details, statuses, panel, calendar
-        )
+        eligible_symbols_on_date(pd.Timestamp(date), eligible, details, statuses, panel, calendar)
         for date in signal_dates
     ]
     while len(eligible_sets) < 3:
@@ -242,7 +255,9 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
     sectors: list[SectorResult] = []
     for code, group in active.groupby("l2_code", sort=True):
         members = set(group["stock_symbol"].astype(str))
-        sector_signals = [signal_by_symbol[symbol] for symbol in members if symbol in signal_by_symbol]
+        sector_signals = [
+            signal_by_symbol[symbol] for symbol in members if symbol in signal_by_symbol
+        ]
         quality = tuple(item.quality.total for item in sector_signals if item.quality is not None)
         sector_signal_qualities = {
             symbol: value for symbol, value in signal_qualities.items() if symbol in members
@@ -253,20 +268,44 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
                     panel["symbol"].eq(symbol) & panel["date"].eq(point),
                     "prior_amount_ma20",
                 ].iloc[0]
-            ) for symbol in members
-            if not panel.loc[panel["symbol"].eq(symbol) & panel["date"].eq(point), "prior_amount_ma20"].empty
-            and pd.notna(panel.loc[panel["symbol"].eq(symbol) & panel["date"].eq(point), "prior_amount_ma20"].iloc[0])
+            )
+            for symbol in members
+            if not panel.loc[
+                panel["symbol"].eq(symbol) & panel["date"].eq(point), "prior_amount_ma20"
+            ].empty
+            and pd.notna(
+                panel.loc[
+                    panel["symbol"].eq(symbol) & panel["date"].eq(point), "prior_amount_ma20"
+                ].iloc[0]
+            )
         }
-        amount_ranks = pd.Series(member_amounts, dtype=float).rank(method="min", ascending=False, pct=True)
-        leader_proxy = (
-            len(member_amounts) == len(members)
-            and all(amount_ranks.get(item.symbol, 1.0) <= 0.20 for item in sector_signals)
+        amount_ranks = pd.Series(member_amounts, dtype=float).rank(
+            method="min", ascending=False, pct=True
+        )
+        leader_proxy = len(member_amounts) == len(members) and all(
+            amount_ranks.get(item.symbol, 1.0) <= 0.20 for item in sector_signals
         )
         outside_members = set(eligible) - members
-        sector_day_sets = (signal_sets[0] & members, signal_sets[1] & members, signal_sets[2] & members)
-        outside_day_sets = (signal_sets[0] & outside_members, signal_sets[1] & outside_members, signal_sets[2] & outside_members)
-        sector_eligible_day_sets = (eligible_sets[0] & members, eligible_sets[1] & members, eligible_sets[2] & members)
-        outside_eligible_day_sets = (eligible_sets[0] & outside_members, eligible_sets[1] & outside_members, eligible_sets[2] & outside_members)
+        sector_day_sets = (
+            signal_sets[0] & members,
+            signal_sets[1] & members,
+            signal_sets[2] & members,
+        )
+        outside_day_sets = (
+            signal_sets[0] & outside_members,
+            signal_sets[1] & outside_members,
+            signal_sets[2] & outside_members,
+        )
+        sector_eligible_day_sets = (
+            eligible_sets[0] & members,
+            eligible_sets[1] & members,
+            eligible_sets[2] & members,
+        )
+        outside_eligible_day_sets = (
+            eligible_sets[0] & outside_members,
+            eligible_sets[1] & outside_members,
+            eligible_sets[2] & outside_members,
+        )
         sector_context = SectorContext(
             sector_eligible=len(members),
             sector_signals=len(sector_signals),

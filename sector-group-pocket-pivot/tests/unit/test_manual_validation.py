@@ -27,7 +27,11 @@ def _candidate_rows() -> pd.DataFrame:
     dates = pd.date_range("2026-01-05", periods=20, freq="B")
     return pd.DataFrame(
         [
-            {"analysis_date": date.strftime("%Y%m%d"), "symbol": f"S{stock:02d}", "industry_code": f"I{stock % 3:02d}"}
+            {
+                "analysis_date": date.strftime("%Y%m%d"),
+                "symbol": f"S{stock:02d}",
+                "industry_code": f"I{stock % 3:02d}",
+            }
             for date in dates
             for stock in range(20)
         ]
@@ -73,7 +77,9 @@ def test_agreement_and_status_are_explicit_for_unreviewed_samples() -> None:
     assert result.compared == 0
     assert result.agreement_rate is None
     assert result.status is AgreementStatus.INCOMPLETE
-    assert calculate_status(None, reviewed_count=0, minimum_reviewed=400) is AgreementStatus.INCOMPLETE
+    assert (
+        calculate_status(None, reviewed_count=0, minimum_reviewed=400) is AgreementStatus.INCOMPLETE
+    )
 
 
 def test_agreement_rate_uses_only_reviewed_rows_and_matches() -> None:
@@ -151,8 +157,18 @@ def test_sample_validation_script_writes_templates_and_honest_status(tmp_path: P
     assert status["agreement_status"] == "NOT_RUN"
     assert (tmp_path / "stock_review_template.csv").is_file()
     assert (tmp_path / "industry_review_template.csv").is_file()
-    stock_header = (tmp_path / "stock_review_template.csv").read_text(encoding="utf-8").splitlines()[0]
-    for field in ("calculated", "manual", "reviewed", "matches", "notes", "rule_version", "data_date"):
+    stock_header = (
+        (tmp_path / "stock_review_template.csv").read_text(encoding="utf-8").splitlines()[0]
+    )
+    for field in (
+        "calculated",
+        "manual",
+        "reviewed",
+        "matches",
+        "notes",
+        "rule_version",
+        "data_date",
+    ):
         assert field in stock_header.split(",")
     assert status["rule_version"] == "v1.0.0"
     assert status["data_version"] == "panda-data-v1"
@@ -172,18 +188,21 @@ def test_sample_validation_overall_status_prioritizes_incomplete_review(tmp_path
     industry_review.to_csv(industry_review_path, index=False)
 
     status_dir = tmp_path / "with_reviews"
-    assert sample_validation_main(
-        [
-            "--spec",
-            str(spec),
-            "--output-dir",
-            str(status_dir),
-            "--review-file",
-            str(generated / "stock_review_template.csv"),
-            "--industry-review-file",
-            str(industry_review_path),
-        ]
-    ) == 0
+    assert (
+        sample_validation_main(
+            [
+                "--spec",
+                str(spec),
+                "--output-dir",
+                str(status_dir),
+                "--review-file",
+                str(generated / "stock_review_template.csv"),
+                "--industry-review-file",
+                str(industry_review_path),
+            ]
+        )
+        == 0
+    )
 
     status = json.loads((status_dir / "status.json").read_text(encoding="utf-8"))
     assert status["stock_review_status"] == "INCOMPLETE"

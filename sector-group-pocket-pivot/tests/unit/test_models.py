@@ -19,12 +19,15 @@ def test_public_enums_are_stable() -> None:
 
 
 def test_public_result_types_are_frozen_dataclasses() -> None:
-    assert all(cls.__dataclass_params__.frozen for cls in (
-        BaseResult,
-        PivotResult,
-        SectorResult,
-        QualityComponents,
-    ))
+    assert all(
+        cls.__dataclass_params__.frozen
+        for cls in (
+            BaseResult,
+            PivotResult,
+            SectorResult,
+            QualityComponents,
+        )
+    )
     assert {field.name for field in fields(QualityComponents)} == {
         "volume_strength",
         "close_quality",

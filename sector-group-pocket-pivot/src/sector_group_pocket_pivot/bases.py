@@ -29,10 +29,7 @@ def _safe_std(values: pd.Series) -> float:
 def _multi_day_returns(close: pd.Series, days: int) -> pd.Series:
     finite_close = close.notna() & np.isfinite(close)
     complete_window = (
-        finite_close.astype(int)
-        .rolling(days + 1, min_periods=days + 1)
-        .sum()
-        .eq(days + 1)
+        finite_close.astype(int).rolling(days + 1, min_periods=days + 1).sum().eq(days + 1)
     )
     returns = close.div(close.shift(days)).sub(1.0)
     return returns.where(complete_window)
@@ -100,9 +97,11 @@ def evaluate_candidate(
     full_close = indexed["adjusted_close"]
     full_previous_close = full_close.shift(1)
     full_true_range = pd.concat(
-        [indexed["adjusted_high"].sub(indexed["adjusted_low"]),
-         indexed["adjusted_high"].sub(full_previous_close).abs(),
-         indexed["adjusted_low"].sub(full_previous_close).abs()],
+        [
+            indexed["adjusted_high"].sub(indexed["adjusted_low"]),
+            indexed["adjusted_high"].sub(full_previous_close).abs(),
+            indexed["adjusted_low"].sub(full_previous_close).abs(),
+        ],
         axis=1,
     ).max(axis=1, skipna=False)
     full_atr20 = full_true_range.rolling(20, min_periods=20).mean()
@@ -115,8 +114,12 @@ def evaluate_candidate(
     return_count = int(valid_returns.sum())
     tr_count = int(valid_tr.sum())
 
-    base_high = float(candidate.loc[valid_ohlc, "adjusted_high"].max()) if ohlc_count else float("nan")
-    base_low = float(candidate.loc[valid_ohlc, "adjusted_low"].min()) if ohlc_count else float("nan")
+    base_high = (
+        float(candidate.loc[valid_ohlc, "adjusted_high"].max()) if ohlc_count else float("nan")
+    )
+    base_low = (
+        float(candidate.loc[valid_ohlc, "adjusted_low"].min()) if ohlc_count else float("nan")
+    )
     base_range = _ratio(base_high - base_low, base_low) if ohlc_count else float("nan")
 
     valid_rows = candidate.loc[valid_ohlc].copy()
@@ -139,25 +142,47 @@ def evaluate_candidate(
     volatility_ratio = _ratio(_safe_std(back_ret), _safe_std(front_ret))
     intraday_ratio = _ratio(float(back_intraday.mean()), float(front_intraday.mean()))
     latest = close.iloc[-5:].dropna()
-    latest_range = _ratio(float(latest.max() - latest.min()), float(latest.min())) if len(latest) else inf
+    latest_range = (
+        _ratio(float(latest.max() - latest.min()), float(latest.min())) if len(latest) else inf
+    )
     latest_range_ratio = _ratio(latest_range, base_range)
 
     ma20 = full_close.rolling(20, min_periods=1).mean()
     candidate_ma20 = ma20.iloc[-window:]
-    slope = float(np.polyfit(np.arange(len(candidate_ma20)), candidate_ma20.to_numpy(float), 1)[0]) if len(candidate_ma20) >= 2 else 0.0
+    slope = (
+        float(np.polyfit(np.arange(len(candidate_ma20)), candidate_ma20.to_numpy(float), 1)[0])
+        if len(candidate_ma20) >= 2
+        else 0.0
+    )
     normalized_slope = _ratio(slope, float(candidate_ma20.mean()))
     five_return_series = _multi_day_returns(close, 5)
-    five_return = float(five_return_series.iloc[-1]) if pd.notna(five_return_series.iloc[-1]) else float("nan")
+    five_return = (
+        float(five_return_series.iloc[-1])
+        if pd.notna(five_return_series.iloc[-1])
+        else float("nan")
+    )
     three_return_series = _multi_day_returns(close, 3).dropna()
     three_returns = three_return_series.to_numpy(float)
     max_three_return = float(np.max(three_returns)) if len(three_returns) else float("nan")
 
     reasons: list[str] = []
-    if ohlc_count / base_count < rules.min_coverage or return_count / base_count < rules.min_coverage or tr_count / base_count < rules.min_coverage:
+    if (
+        ohlc_count / base_count < rules.min_coverage
+        or return_count / base_count < rules.min_coverage
+        or tr_count / base_count < rules.min_coverage
+    ):
         reasons.append("INSUFFICIENT_COVERAGE")
     atr_percent_prior = _ratio(
-        float(full_atr20.iloc[-1]) if pd.notna(full_atr20.iloc[-1]) else float(valid_tr_series.mean()) if len(valid_tr_series) else 0.0,
-        float(full_previous_close.iloc[-1]) if pd.notna(full_previous_close.iloc[-1]) else float(valid_close.iloc[-1]) if len(valid_close) else 0.0,
+        float(full_atr20.iloc[-1])
+        if pd.notna(full_atr20.iloc[-1])
+        else float(valid_tr_series.mean())
+        if len(valid_tr_series)
+        else 0.0,
+        float(full_previous_close.iloc[-1])
+        if pd.notna(full_previous_close.iloc[-1])
+        else float(valid_close.iloc[-1])
+        if len(valid_close)
+        else 0.0,
     )
     adaptive_range_gate = max(rules.max_range, 4.0 * atr_percent_prior)
     if not np.isfinite(base_range) or base_range > adaptive_range_gate:
@@ -171,7 +196,12 @@ def evaluate_candidate(
     contraction_conditions = sum(contraction_flags.values())
     if contraction_conditions < rules.min_contraction_conditions:
         reasons.append("INSUFFICIENT_CONTRACTION")
-    if not np.isfinite(atr_ratio) or not np.isfinite(volatility_ratio) or not np.isfinite(intraday_ratio) or not np.isfinite(latest_range_ratio):
+    if (
+        not np.isfinite(atr_ratio)
+        or not np.isfinite(volatility_ratio)
+        or not np.isfinite(intraday_ratio)
+        or not np.isfinite(latest_range_ratio)
+    ):
         reasons.append("ZERO_DENOMINATOR")
     if not np.isfinite(normalized_slope) or normalized_slope < rules.min_normalized_slope:
         reasons.append("MA20_SLOPE")
@@ -190,7 +220,11 @@ def evaluate_candidate(
         "ohlc_count": ohlc_count,
         "return_count": return_count,
         "true_range_count": tr_count,
-        "coverage": {"ohlc": ohlc_count / base_count, "returns": return_count / base_count, "true_range": tr_count / base_count},
+        "coverage": {
+            "ohlc": ohlc_count / base_count,
+            "returns": return_count / base_count,
+            "true_range": tr_count / base_count,
+        },
         "base_high": base_high,
         "base_low": base_low,
         "base_range": base_range,
@@ -247,4 +281,11 @@ def find_longest_base(
         "candidates": results,
         "reasons_by_window": reasons_by_window,
     }
-    return _empty_result(tuple(dict.fromkeys(reason for result in results.values() for reason in result.validity_reasons)), diagnostics)
+    return _empty_result(
+        tuple(
+            dict.fromkeys(
+                reason for result in results.values() for reason in result.validity_reasons
+            )
+        ),
+        diagnostics,
+    )

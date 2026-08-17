@@ -108,7 +108,9 @@ class PandaDataGateway:
     def trade_list(self, date: str) -> Any:
         return self._request("get_trade_list", date, date=date)
 
-    def stock_bars(self, symbols: Sequence[str] | str, start_date: str, end_date: str) -> tuple[Any, Any]:
+    def stock_bars(
+        self, symbols: Sequence[str] | str, start_date: str, end_date: str
+    ) -> tuple[Any, Any]:
         symbol = _symbols(symbols)
         date_range = f"{start_date}..{end_date}"
         raw = self._request(

@@ -28,7 +28,9 @@ def _prices(include_future: bool) -> pd.DataFrame:
 def test_forward_prices_change_event_metrics_not_event_cohort() -> None:
     context = EventStudyContext("2026-01-01", ("A", "B"), _prices(False))
     before = evaluate_event(context, horizons=(1, 5))
-    after = evaluate_event(EventStudyContext(context.event_date, context.event_members, _prices(True)), horizons=(1, 5))
+    after = evaluate_event(
+        EventStudyContext(context.event_date, context.event_members, _prices(True)), horizons=(1, 5)
+    )
 
     assert before.event_members == after.event_members == ("A", "B")
     assert before.sample_size[1] == after.sample_size[1] == 2

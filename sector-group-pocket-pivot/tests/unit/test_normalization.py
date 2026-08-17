@@ -16,10 +16,21 @@ def test_fixture_bars_are_normalized_and_sorted() -> None:
     assert list(raw["symbol"]) == ["000001.SZ", "000001.SZ"]
     assert raw.loc[0, "date"] == pd.Timestamp("2026-08-12")
     assert raw.loc[0, "volume"] == 100.0
-    assert all(is_float_dtype(raw[column]) for column in (
-        "open", "high", "low", "close", "pre_close", "volume", "amount",
-        "trade_status", "limit_up", "limit_down",
-    ))
+    assert all(
+        is_float_dtype(raw[column])
+        for column in (
+            "open",
+            "high",
+            "low",
+            "close",
+            "pre_close",
+            "volume",
+            "amount",
+            "trade_status",
+            "limit_up",
+            "limit_down",
+        )
+    )
 
 
 def test_align_bars_keeps_adjusted_prices_and_raw_liquidity() -> None:
@@ -37,22 +48,39 @@ def test_align_bars_keeps_adjusted_prices_and_raw_liquidity() -> None:
     assert panel.loc[0, "adjustment_factor_high"] == 2.0
     assert panel.loc[0, "adjustment_factor_low"] == 2.0
     assert panel.loc[0, "adjustment_factor_close"] == 2.0
-    assert all(panel[column].gt(0).all() for column in (
-        "adjustment_factor_open", "adjustment_factor_high",
-        "adjustment_factor_low", "adjustment_factor_close",
-    ))
-    assert all(is_float_dtype(panel[column]) for column in (
-        "adjusted_open", "adjusted_high", "adjusted_low", "adjusted_close",
-        "raw_volume", "raw_amount", "raw_trade_status", "raw_limit_up",
-        "raw_limit_down", "raw_pre_close", "adjustment_factor",
-    ))
+    assert all(
+        panel[column].gt(0).all()
+        for column in (
+            "adjustment_factor_open",
+            "adjustment_factor_high",
+            "adjustment_factor_low",
+            "adjustment_factor_close",
+        )
+    )
+    assert all(
+        is_float_dtype(panel[column])
+        for column in (
+            "adjusted_open",
+            "adjusted_high",
+            "adjusted_low",
+            "adjusted_close",
+            "raw_volume",
+            "raw_amount",
+            "raw_trade_status",
+            "raw_limit_up",
+            "raw_limit_down",
+            "raw_pre_close",
+            "adjustment_factor",
+        )
+    )
     assert "volume" not in panel.columns
     assert "amount" not in panel.columns
 
 
 def test_duplicate_symbol_date_is_rejected() -> None:
     frame = pd.DataFrame(
-        [{"date": "20260812", "symbol": "000001.SZ", "open": 1, "high": 1, "low": 1, "close": 1}] * 2
+        [{"date": "20260812", "symbol": "000001.SZ", "open": 1, "high": 1, "low": 1, "close": 1}]
+        * 2
     )
 
     with pytest.raises(DataContractError, match="duplicate"):

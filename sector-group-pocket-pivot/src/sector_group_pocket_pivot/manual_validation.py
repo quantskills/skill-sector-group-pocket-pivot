@@ -72,13 +72,23 @@ def sample_stock_days(
     counts = frame.groupby("analysis_date", sort=True)["symbol"].nunique()
     eligible_dates = counts[counts >= stocks_per_day].index.tolist()
     if len(eligible_dates) < days:
-        raise ValueError(f"sample requires {days} trading days with {stocks_per_day} stocks per day")
-    chosen_dates = pd.Series(eligible_dates).sample(n=days, random_state=seed).sort_values().tolist()
+        raise ValueError(
+            f"sample requires {days} trading days with {stocks_per_day} stocks per day"
+        )
+    chosen_dates = (
+        pd.Series(eligible_dates).sample(n=days, random_state=seed).sort_values().tolist()
+    )
     rows: list[pd.DataFrame] = []
     for date in chosen_dates:
         daily = frame.loc[frame["analysis_date"].eq(date)].sort_values("symbol")
-        rows.append(daily.sample(n=stocks_per_day, random_state=seed + len(rows)).sort_values("symbol"))
-    return pd.concat(rows, ignore_index=True).sort_values(["analysis_date", "symbol"]).reset_index(drop=True)
+        rows.append(
+            daily.sample(n=stocks_per_day, random_state=seed + len(rows)).sort_values("symbol")
+        )
+    return (
+        pd.concat(rows, ignore_index=True)
+        .sort_values(["analysis_date", "symbol"])
+        .reset_index(drop=True)
+    )
 
 
 def sample_industry_dates(
@@ -97,9 +107,11 @@ def sample_industry_dates(
     combinations = combinations.drop_duplicates().sort_values(["analysis_date", "industry_code"])
     if len(combinations) < minimum:
         raise ValueError(f"sample requires {minimum} industry-date combinations")
-    return combinations.sample(n=minimum, random_state=seed).sort_values(
-        ["analysis_date", "industry_code"]
-    ).reset_index(drop=True)
+    return (
+        combinations.sample(n=minimum, random_state=seed)
+        .sort_values(["analysis_date", "industry_code"])
+        .reset_index(drop=True)
+    )
 
 
 def calculate_status(

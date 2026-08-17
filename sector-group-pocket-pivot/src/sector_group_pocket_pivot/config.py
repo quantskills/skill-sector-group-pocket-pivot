@@ -172,7 +172,11 @@ def load_config(path: Path) -> RuleConfig:
     score_raw = _mapping(_get(root, "score", "root"), "score")
 
     windows_raw = _get(base_raw, "windows", "base")
-    if not isinstance(windows_raw, list) or not windows_raw or any(type(x) is not int or x <= 0 for x in windows_raw):
+    if (
+        not isinstance(windows_raw, list)
+        or not windows_raw
+        or any(type(x) is not int or x <= 0 for x in windows_raw)
+    ):
         raise ConfigurationError("base.windows must be a list of positive integers")
     windows = tuple(windows_raw)
     if any(windows[i] <= windows[i + 1] for i in range(len(windows) - 1)):
@@ -181,27 +185,43 @@ def load_config(path: Path) -> RuleConfig:
     base = BaseRules(
         windows=windows,
         min_coverage=_fraction(_float(base_raw, "min_coverage", "base"), "base.min_coverage"),
-        min_contraction_conditions=_integer(base_raw, "min_contraction_conditions", "base", minimum=1),
+        min_contraction_conditions=_integer(
+            base_raw, "min_contraction_conditions", "base", minimum=1
+        ),
         max_range=_fraction(_float(base_raw, "max_range", "base"), "base.max_range"),
         max_atr_ratio=_float(base_raw, "max_atr_ratio", "base"),
         max_volatility_ratio=_float(base_raw, "max_volatility_ratio", "base"),
         max_intraday_range_ratio=_float(base_raw, "max_intraday_range_ratio", "base"),
         latest_range_ratio=_float(base_raw, "latest_range_ratio", "base"),
         min_normalized_slope=_float(base_raw, "min_normalized_slope", "base"),
-        max_six_day_return=_fraction(_float(base_raw, "max_six_day_return", "base"), "base.max_six_day_return"),
-        max_three_day_return=_fraction(_float(base_raw, "max_three_day_return", "base"), "base.max_three_day_return"),
+        max_six_day_return=_fraction(
+            _float(base_raw, "max_six_day_return", "base"), "base.max_six_day_return"
+        ),
+        max_three_day_return=_fraction(
+            _float(base_raw, "max_three_day_return", "base"), "base.max_three_day_return"
+        ),
     )
     pivot = PivotRules(
-        min_close_location=_fraction(_float(pivot_raw, "min_close_location", "pivot"), "pivot.min_close_location"),
+        min_close_location=_fraction(
+            _float(pivot_raw, "min_close_location", "pivot"), "pivot.min_close_location"
+        ),
         min_return=_fraction(_float(pivot_raw, "min_return", "pivot"), "pivot.min_return"),
         atr_return_multiplier=_float(pivot_raw, "atr_return_multiplier", "pivot"),
         min_volume_ratio=_float(pivot_raw, "min_volume_ratio", "pivot"),
         min_signal_amount=_float(pivot_raw, "min_signal_amount", "pivot"),
         min_prior_amount=_float(pivot_raw, "min_prior_amount", "pivot"),
-        min_ma10_extension=_fraction(_float(pivot_raw, "min_ma10_extension", "pivot"), "pivot.min_ma10_extension"),
-        max_ma10_extension=_fraction(_float(pivot_raw, "max_ma10_extension", "pivot"), "pivot.max_ma10_extension"),
-        max_ma20_extension=_fraction(_float(pivot_raw, "max_ma20_extension", "pivot"), "pivot.max_ma20_extension"),
-        max_prior_base_extension=_fraction(_float(pivot_raw, "max_prior_base_extension", "pivot"), "pivot.max_prior_base_extension"),
+        min_ma10_extension=_fraction(
+            _float(pivot_raw, "min_ma10_extension", "pivot"), "pivot.min_ma10_extension"
+        ),
+        max_ma10_extension=_fraction(
+            _float(pivot_raw, "max_ma10_extension", "pivot"), "pivot.max_ma10_extension"
+        ),
+        max_ma20_extension=_fraction(
+            _float(pivot_raw, "max_ma20_extension", "pivot"), "pivot.max_ma20_extension"
+        ),
+        max_prior_base_extension=_fraction(
+            _float(pivot_raw, "max_prior_base_extension", "pivot"), "pivot.max_prior_base_extension"
+        ),
     )
     if any(value <= 0 for value in (pivot.min_signal_amount, pivot.min_prior_amount)):
         raise ConfigurationError("liquidity thresholds must be positive")
@@ -209,13 +229,21 @@ def load_config(path: Path) -> RuleConfig:
         min_members=_integer(group_raw, "min_members", "group", minimum=1),
         min_coverage=_fraction(_float(group_raw, "min_coverage", "group"), "group.min_coverage"),
         min_signals=_integer(group_raw, "min_signals", "group", minimum=1),
-        min_signal_rate=_fraction(_float(group_raw, "min_signal_rate", "group"), "group.min_signal_rate"),
+        min_signal_rate=_fraction(
+            _float(group_raw, "min_signal_rate", "group"), "group.min_signal_rate"
+        ),
         min_market_multiple=_float(group_raw, "min_market_multiple", "group"),
-        min_fisher_pvalue=_fraction(_float(group_raw, "min_fisher_pvalue", "group"), "group.min_fisher_pvalue"),
+        min_fisher_pvalue=_fraction(
+            _float(group_raw, "min_fisher_pvalue", "group"), "group.min_fisher_pvalue"
+        ),
         min_median_quality=_float(group_raw, "min_median_quality", "group"),
         min_three_day_members=_integer(group_raw, "min_three_day_members", "group", minimum=1),
-        min_three_day_coverage=_fraction(_float(group_raw, "min_three_day_coverage", "group"), "group.min_three_day_coverage"),
-        min_three_day_quality_members=_integer(group_raw, "min_three_day_quality_members", "group", minimum=1),
+        min_three_day_coverage=_fraction(
+            _float(group_raw, "min_three_day_coverage", "group"), "group.min_three_day_coverage"
+        ),
+        min_three_day_quality_members=_integer(
+            group_raw, "min_three_day_quality_members", "group", minimum=1
+        ),
     )
     score = ScoreRules(
         quality_weights=_weights(score_raw, "quality_weights"),
@@ -234,8 +262,12 @@ def load_config(path: Path) -> RuleConfig:
     )
     priorities = _mapping(_get(root, "priorities", "root"), "priorities")
     try:
-        failure_priority = tuple(FailureReason(value) for value in _get(priorities, "failure", "priorities"))
-        state_priority = tuple(SectorState(value) for value in _get(priorities, "state", "priorities"))
+        failure_priority = tuple(
+            FailureReason(value) for value in _get(priorities, "failure", "priorities")
+        )
+        state_priority = tuple(
+            SectorState(value) for value in _get(priorities, "state", "priorities")
+        )
     except (TypeError, ValueError) as exc:
         raise ConfigurationError("invalid priority value") from exc
     tolerances = _mapping(_get(root, "tolerances", "root"), "tolerances")

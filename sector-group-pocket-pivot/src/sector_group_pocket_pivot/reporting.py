@@ -80,9 +80,13 @@ def build_sector_summary(result: ScanResult) -> dict[str, Any]:
             "scanned": result.quality_metrics.get("scanned", 0),
             "eligible": result.quality_metrics.get("eligible", 0),
             "rejected": result.quality_metrics.get("rejected", len(rejections)),
-            "corporate_action_mismatches": result.quality_metrics.get("corporate_action_mismatches", 0),
+            "corporate_action_mismatches": result.quality_metrics.get(
+                "corporate_action_mismatches", 0
+            ),
         },
-        "warnings": [warning for sector in result.sectors for warning in _sector_summary(sector)["warnings"]],
+        "warnings": [
+            warning for sector in result.sectors for warning in _sector_summary(sector)["warnings"]
+        ],
         "disclaimer": _DISCLAIMER,
     }
     return cast(dict[str, Any], _finite(summary))
@@ -99,15 +103,16 @@ def render_markdown(summary: dict[str, Any]) -> str:
         "## 行业结果",
     ]
     for sector in summary["sectors"]:
-        lines.extend([
-            "",
-            f"### {sector['sector_code']} {sector['sector_name']}：{sector['state']}",
-            f"- 覆盖：{sector['coverage']:.2%}；信号：{sector['signals']}；行业率：{sector['sector_rate']:.2%}；市场率：{sector['market_rate']:.2%}",
-            "- 证据：" + "；".join(
-                f"{item['class']}={item['value']}" for item in sector["evidence"]
-            ),
-            "- 警告：" + ("；".join(sector["warnings"]) if sector["warnings"] else "无"),
-        ])
+        lines.extend(
+            [
+                "",
+                f"### {sector['sector_code']} {sector['sector_name']}：{sector['state']}",
+                f"- 覆盖：{sector['coverage']:.2%}；信号：{sector['signals']}；行业率：{sector['sector_rate']:.2%}；市场率：{sector['market_rate']:.2%}",
+                "- 证据："
+                + "；".join(f"{item['class']}={item['value']}" for item in sector["evidence"]),
+                "- 警告：" + ("；".join(sector["warnings"]) if sector["warnings"] else "无"),
+            ]
+        )
     lines.extend(["", f"免责声明：{summary['disclaimer']}"])
     return "\n".join(lines) + "\n"
 

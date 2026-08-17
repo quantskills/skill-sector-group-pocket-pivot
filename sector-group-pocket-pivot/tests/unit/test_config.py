@@ -40,7 +40,9 @@ def test_invalid_weights_are_rejected(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("bad_weights", ["{volume: 1.0}", "not-a-list"])
-def test_malformed_nested_weights_raise_configuration_error(tmp_path: Path, bad_weights: str) -> None:
+def test_malformed_nested_weights_raise_configuration_error(
+    tmp_path: Path, bad_weights: str
+) -> None:
     path = config_with_replacement(
         tmp_path,
         "quality_weights: [0.30, 0.25, 0.20, 0.15, 0.10]",
@@ -84,9 +86,7 @@ def test_invalid_rule_values_are_rejected(tmp_path: Path, old: str, new: str) ->
         "windows: [40, 30, 20, -1]",
     ],
 )
-def test_windows_must_be_positive_and_strictly_decreasing(
-    tmp_path: Path, replacement: str
-) -> None:
+def test_windows_must_be_positive_and_strictly_decreasing(tmp_path: Path, replacement: str) -> None:
     path = config_with_replacement(tmp_path, "windows: [40, 30, 20, 15]", replacement)
     with pytest.raises(ConfigurationError):
         load_config(path)

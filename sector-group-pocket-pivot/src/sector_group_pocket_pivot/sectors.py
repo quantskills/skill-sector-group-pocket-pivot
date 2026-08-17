@@ -20,8 +20,12 @@ class SectorContext:
     three_day_outside_sets: tuple[Iterable[str], Iterable[str], Iterable[str]] = ((), (), ())
     current_sector_members: set[str] | None = None
     current_outside_members: set[str] | None = None
-    three_day_sector_signal_eligible_sets: tuple[Iterable[str], Iterable[str], Iterable[str]] | None = None
-    three_day_outside_signal_eligible_sets: tuple[Iterable[str], Iterable[str], Iterable[str]] | None = None
+    three_day_sector_signal_eligible_sets: (
+        tuple[Iterable[str], Iterable[str], Iterable[str]] | None
+    ) = None
+    three_day_outside_signal_eligible_sets: (
+        tuple[Iterable[str], Iterable[str], Iterable[str]] | None
+    ) = None
     three_day_signal_qualities: Mapping[str, float] = None  # type: ignore[assignment]
     leader_proxy: bool = False
     liquidity_leader_proxy: bool | None = None
@@ -50,7 +54,9 @@ def _median(values: Iterable[float]) -> float | None:
     return float(median(values)) if values else None
 
 
-def _three_day_sets(context: SectorContext) -> tuple[set[str], set[str], set[str], set[str], set[str], set[str]]:
+def _three_day_sets(
+    context: SectorContext,
+) -> tuple[set[str], set[str], set[str], set[str], set[str], set[str]]:
     s1, s2, s3 = (set(day) for day in context.three_day_sector_sets)
     o1, o2, o3 = (set(day) for day in context.three_day_outside_sets)
     if context.three_day_sector_signal_eligible_sets is not None:
@@ -80,7 +86,10 @@ def _daily_resonance(stats: GroupStatistics, context: SectorContext, quality: fl
         and context.coverage >= 0.90
         and stats.sector_signals >= 3
         and stats.sector_rate >= 0.15
-        and (stats.rate_multiple_infinite or (stats.rate_multiple is not None and stats.rate_multiple >= 2.0))
+        and (
+            stats.rate_multiple_infinite
+            or (stats.rate_multiple is not None and stats.rate_multiple >= 2.0)
+        )
         and stats.fisher_pvalue is not None
         and stats.fisher_pvalue < 0.05
         and quality is not None
@@ -88,7 +97,9 @@ def _daily_resonance(stats: GroupStatistics, context: SectorContext, quality: fl
     )
 
 
-def _diffusion(context: SectorContext) -> tuple[bool, GroupStatistics, tuple[int, int, int], int, int]:
+def _diffusion(
+    context: SectorContext,
+) -> tuple[bool, GroupStatistics, tuple[int, int, int], int, int]:
     s1, s2, s3, o1, o2, o3 = _three_day_sets(context)
     sector_unique = s1 | s2 | s3
     outside_unique = o1 | o2 | o3
@@ -117,11 +128,15 @@ def _diffusion(context: SectorContext) -> tuple[bool, GroupStatistics, tuple[int
     if not context.three_day_signal_qualities:
         quality_members = sum(value >= 65.0 for value in context.signal_qualities)
     passes = (
-        len(sector_unique) >= 4
-        and len(sector_unique) / sector_eligible >= 0.20 if sector_eligible else False
+        len(sector_unique) >= 4 and len(sector_unique) / sector_eligible >= 0.20
+        if sector_eligible
+        else False
     )
     passes = passes and not (new_counts[1] < new_counts[0] and new_counts[2] < new_counts[1])
-    passes = passes and (stats.rate_multiple_infinite or (stats.rate_multiple is not None and stats.rate_multiple >= 2.0))
+    passes = passes and (
+        stats.rate_multiple_infinite
+        or (stats.rate_multiple is not None and stats.rate_multiple >= 2.0)
+    )
     passes = passes and stats.fisher_pvalue is not None and stats.fisher_pvalue < 0.05
     passes = passes and quality_members >= 2
     return passes, stats, new_counts, len(sector_unique), len(outside_unique)
@@ -140,7 +155,12 @@ def classify_sector(context: SectorContext) -> SectorResult:
     insufficient = context.sector_eligible < 8 or context.coverage < 0.90
     daily = _daily_resonance(stats, context, quality)
     has_signal = stats.sector_signals > 0 or sector_unique > 0
-    leader = 1 <= stats.sector_signals <= 2 and quality is not None and quality >= 80.0 and context.leader_proxy
+    leader = (
+        1 <= stats.sector_signals <= 2
+        and quality is not None
+        and quality >= 80.0
+        and context.leader_proxy
+    )
 
     if insufficient:
         state = SectorState.INSUFFICIENT_DATA

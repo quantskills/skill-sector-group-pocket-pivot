@@ -36,6 +36,7 @@ def test_offline_validation_reports_broken_config_or_fixture(
         broken_config.write_text("base: [broken", encoding="utf-8")
         monkeypatch.setattr(validation, "_CONFIG", broken_config)
     else:
+
         def broken_bars() -> tuple[object, object]:
             raise ValueError("broken fixture")
 

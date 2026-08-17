@@ -46,12 +46,26 @@ def _bars() -> tuple[pd.DataFrame, pd.DataFrame]:
             high = close + 0.2
             low = 99.6 if not is_signal or date != dates[-1] else 100.0
             volume = 130.0 if date == dates[-1] and is_signal else 100.0
-            row = {"date": date, "symbol": symbol, "open": open_, "high": high,
-                   "low": low, "close": close}
+            row = {
+                "date": date,
+                "symbol": symbol,
+                "open": open_,
+                "high": high,
+                "low": low,
+                "close": close,
+            }
             adjusted.append(row)
-            raw.append({**row, "pre_close": 100.0, "volume": volume,
-                        "amount": 50_000_000.0, "trade_status": 0,
-                        "limit_up": 120.0, "limit_down": 80.0})
+            raw.append(
+                {
+                    **row,
+                    "pre_close": 100.0,
+                    "volume": volume,
+                    "amount": 50_000_000.0,
+                    "trade_status": 0,
+                    "limit_up": 120.0,
+                    "limit_down": 80.0,
+                }
+            )
     return pd.DataFrame(raw), pd.DataFrame(adjusted)
 
 
@@ -60,20 +74,29 @@ class _OfflineGateway:
         raw, adjusted = _bars()
         symbols = sorted(raw["symbol"].unique())
         memberships = [
-            {"stock_symbol": symbol, "l2_code": code, "l2_name": "Sector " + code,
-             "in_date": "2020-01-01", "out_date": None}
+            {
+                "stock_symbol": symbol,
+                "l2_code": code,
+                "l2_name": "Sector " + code,
+                "in_date": "2020-01-01",
+                "out_date": None,
+            }
             for symbol, code in {
                 **{f"S{i:02d}": "801730" for i in range(8)},
                 **{f"O{i:02d}": "801740" for i in range(12)},
             }.items()
         ]
         return {
-            "calendar": pd.DataFrame({
-                "nature_date": pd.bdate_range("2026-01-01", analysis_date),
-                "is_trade": True,
-            }),
+            "calendar": pd.DataFrame(
+                {
+                    "nature_date": pd.bdate_range("2026-01-01", analysis_date),
+                    "is_trade": True,
+                }
+            ),
             "trade_list": pd.DataFrame({"date": analysis_date, "symbol": symbols}),
-            "details": pd.DataFrame({"symbol": symbols, "listed_date": "2020-01-01", "de_listed_date": None}),
+            "details": pd.DataFrame(
+                {"symbol": symbols, "listed_date": "2020-01-01", "de_listed_date": None}
+            ),
             "status_changes": pd.DataFrame(),
             "raw_bars": raw,
             "adjusted_bars": adjusted,
@@ -82,8 +105,12 @@ class _OfflineGateway:
 
 
 def _canonical_json(value: object) -> bytes:
-    return (json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False,
-                       separators=(",", ":")) + "\n").encode("utf-8")
+    return (
+        json.dumps(
+            value, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":")
+        )
+        + "\n"
+    ).encode("utf-8")
 
 
 def _artifacts() -> dict[str, bytes]:
@@ -114,9 +141,10 @@ def _causality_check() -> bool:
     baseline = _OfflineGateway().scan_inputs(_DATE)
     future = {name: frame.copy() for name, frame in baseline.items()}
     future_dates = pd.bdate_range("2026-08-13", "2026-08-14")
-    future["calendar"] = pd.concat([
-        future["calendar"], pd.DataFrame({"nature_date": future_dates, "is_trade": True})
-    ], ignore_index=True)
+    future["calendar"] = pd.concat(
+        [future["calendar"], pd.DataFrame({"nature_date": future_dates, "is_trade": True})],
+        ignore_index=True,
+    )
     for name in ("raw_bars", "adjusted_bars"):
         extra = future[name].loc[future[name]["date"].eq(pd.Timestamp(_DATE))].copy()
         extra["date"] = future_dates[0]

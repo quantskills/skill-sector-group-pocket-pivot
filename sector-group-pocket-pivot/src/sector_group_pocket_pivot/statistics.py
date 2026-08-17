@@ -62,7 +62,9 @@ def group_statistics(
         rate_multiple = _finite_or_none(sector_rate / market_rate)
         rate_multiple_infinite = False
         denominator = sqrt(market_rate * (1.0 - market_rate) / sector_eligible)
-        group_zscore = _finite_or_none((sector_rate - market_rate) / denominator) if denominator else None
+        group_zscore = (
+            _finite_or_none((sector_rate - market_rate) / denominator) if denominator else None
+        )
 
     return GroupStatistics(
         sector_signals=sector_signals,

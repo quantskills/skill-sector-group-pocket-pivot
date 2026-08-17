@@ -14,20 +14,36 @@ from sector_group_pocket_pivot.reporting import build_sector_summary, render_mar
 
 def _result() -> ScanResult:
     sector = SectorResult(
-        industry_code="801730", industry_name="测试行业", analysis_date="2026-08-12",
-        state=SectorState.DAILY_GROUP_RESONANCE, eligible_members=8, signals=3,
-        coverage=1.0, sector_rate=0.375, market_rate=0.0, fisher_pvalue=0.01,
-        median_quality=72.0, rate_multiple=None, rate_multiple_infinite=True,
+        industry_code="801730",
+        industry_name="测试行业",
+        analysis_date="2026-08-12",
+        state=SectorState.DAILY_GROUP_RESONANCE,
+        eligible_members=8,
+        signals=3,
+        coverage=1.0,
+        sector_rate=0.375,
+        market_rate=0.0,
+        fisher_pvalue=0.01,
+        median_quality=72.0,
+        rate_multiple=None,
+        rate_multiple_infinite=True,
     )
     return ScanResult(
-        analysis_date="2026-08-12", rule_version="v1.0.0", data_version="panda-data-v1",
-        sectors=(sector,), pivots=(), stock_rejections=(), quality_metrics={"scanned": 8},
+        analysis_date="2026-08-12",
+        rule_version="v1.0.0",
+        data_version="panda-data-v1",
+        sectors=(sector,),
+        pivots=(),
+        stock_rejections=(),
+        quality_metrics={"scanned": 8},
     )
 
 
 def test_summary_validates_and_has_three_evidence_classes() -> None:
     summary = build_sector_summary(_result())
-    schema = json.loads((Path(__file__).parents[2] / "references" / "output.schema.json").read_text())
+    schema = json.loads(
+        (Path(__file__).parents[2] / "references" / "output.schema.json").read_text()
+    )
     jsonschema.validate(summary, schema)
     evidence = summary["sectors"][0]["evidence"]
     assert {item["class"] for item in evidence} >= {"count_or_rate", "quality", "statistics"}

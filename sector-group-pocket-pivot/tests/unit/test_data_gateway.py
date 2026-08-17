@@ -71,7 +71,9 @@ def test_sdk_is_loaded_lazily(monkeypatch: pytest.MonkeyPatch) -> None:
     assert gateway is not None
 
 
-def test_sdk_initialization_error_has_no_chained_credential_exception(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sdk_initialization_error_has_no_chained_credential_exception(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     class BrokenSDK:
         def init_token(self, **kwargs: str) -> None:
             raise RuntimeError(f"login failed for credential {kwargs['password']}")
@@ -101,10 +103,18 @@ def test_documented_interfaces_preserve_responses() -> None:
     assert gateway.trade_calendar("20260101", "20260131")["interface"] == "get_trade_cal"
     assert gateway.trade_list("20260131")["interface"] == "get_trade_list"
     assert gateway.stock_detail(["000001.SZ"])["interface"] == "get_stock_detail"
-    assert gateway.status_changes("000001.SZ", "20260101", "20260131")["interface"] == "get_stock_status_change"
-    assert gateway.industry_constituents(industry_code="801780", level="L2")["interface"] == "get_industry_constituents"
+    assert (
+        gateway.status_changes("000001.SZ", "20260101", "20260131")["interface"]
+        == "get_stock_status_change"
+    )
+    assert (
+        gateway.industry_constituents(industry_code="801780", level="L2")["interface"]
+        == "get_industry_constituents"
+    )
     assert gateway.industry_detail(level="L2")["interface"] == "get_industry_detail"
-    assert gateway.share_float(["000001.SZ"], "20260101", "20260131")["interface"] == "get_share_float"
+    assert (
+        gateway.share_float(["000001.SZ"], "20260101", "20260131")["interface"] == "get_share_float"
+    )
 
 
 def test_documented_reference_call_shapes() -> None:

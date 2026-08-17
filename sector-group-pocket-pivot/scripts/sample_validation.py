@@ -37,7 +37,9 @@ def _review_template(
     if industry:
         template["calculated"] = ""
     else:
-        template = template.rename(columns={"reference_label": "calculated", "manual_label": "manual"})
+        template = template.rename(
+            columns={"reference_label": "calculated", "manual_label": "manual"}
+        )
     template["manual"] = template.get("manual", "")
     template["reviewed"] = ""
     template["matches"] = ""
@@ -47,7 +49,9 @@ def _review_template(
     return template
 
 
-def _report(status: dict[str, object], stock_rows: int, industry_rows: int, industry_count: int) -> str:
+def _report(
+    status: dict[str, object], stock_rows: int, industry_rows: int, industry_count: int
+) -> str:
     return "\n".join(
         [
             "# Manual validation sample",
@@ -99,12 +103,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     _review_template(
         industry_sample, data_date=data_date, rule_version=rule_version, industry=True
-    ).to_csv(
-        output / "industry_review_template.csv", index=False
-    )
+    ).to_csv(output / "industry_review_template.csv", index=False)
 
     if args.review_file:
-        stock_agreement = calculate_agreement(pd.read_csv(args.review_file), minimum_reviewed=STOCK_MINIMUM)
+        stock_agreement = calculate_agreement(
+            pd.read_csv(args.review_file), minimum_reviewed=STOCK_MINIMUM
+        )
     else:
         stock_agreement = None
     if args.industry_review_file:
@@ -134,8 +138,12 @@ def main(argv: list[str] | None = None) -> int:
         "online_status": AgreementStatus.NOT_RUN.value,
         "human_review_status": overall_status.value,
         "agreement_status": overall_status.value,
-        "stock_review_status": stock_agreement.status.value if stock_agreement else AgreementStatus.NOT_RUN.value,
-        "industry_review_status": industry_agreement.status.value if industry_agreement else AgreementStatus.NOT_RUN.value,
+        "stock_review_status": stock_agreement.status.value
+        if stock_agreement
+        else AgreementStatus.NOT_RUN.value,
+        "industry_review_status": industry_agreement.status.value
+        if industry_agreement
+        else AgreementStatus.NOT_RUN.value,
         "compared": stock_agreement.compared if stock_agreement else 0,
         "agreements": stock_agreement.agreements if stock_agreement else 0,
         "agreement_rate": stock_rate,

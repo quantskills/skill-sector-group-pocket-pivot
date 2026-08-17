@@ -30,7 +30,9 @@ def base_panel_15() -> pd.DataFrame:
 
 
 def test_selects_longest_valid_window(base_panel: pd.DataFrame, defaults_path: Path) -> None:
-    result = find_longest_base(base_panel, base_panel["date"].max(), load_config(defaults_path).base)
+    result = find_longest_base(
+        base_panel, base_panel["date"].max(), load_config(defaults_path).base
+    )
     assert result.valid is True
     assert result.length == 40
     assert result.end_date < base_panel["date"].max()

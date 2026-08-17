@@ -27,11 +27,26 @@ def _bars() -> tuple[pd.DataFrame, pd.DataFrame]:
             low = 99.6 if not is_signal or date != dates[-1] else 100.0
             volume = 130.0 if date == dates[-1] and is_signal else 100.0
             amount = 50_000_000.0
-            row = {"date": date, "symbol": symbol, "open": open_, "high": high,
-                   "low": low, "close": close}
+            row = {
+                "date": date,
+                "symbol": symbol,
+                "open": open_,
+                "high": high,
+                "low": low,
+                "close": close,
+            }
             adjusted.append(row)
-            raw.append({**row, "pre_close": 100.0, "volume": volume, "amount": amount,
-                        "trade_status": 0, "limit_up": 120.0, "limit_down": 80.0})
+            raw.append(
+                {
+                    **row,
+                    "pre_close": 100.0,
+                    "volume": volume,
+                    "amount": amount,
+                    "trade_status": 0,
+                    "limit_up": 120.0,
+                    "limit_down": 80.0,
+                }
+            )
     return pd.DataFrame(raw), pd.DataFrame(adjusted)
 
 
@@ -41,18 +56,31 @@ class OfflineGateway:
         raw, adjusted = _bars()
         symbols = sorted(raw["symbol"].unique())
         return {
-            "calendar": pd.DataFrame({"nature_date": pd.bdate_range("2026-01-01", analysis_date), "is_trade": True}),
+            "calendar": pd.DataFrame(
+                {"nature_date": pd.bdate_range("2026-01-01", analysis_date), "is_trade": True}
+            ),
             "trade_list": pd.DataFrame({"date": analysis_date, "symbol": symbols}),
-            "details": pd.DataFrame({"symbol": symbols, "listed_date": "2020-01-01", "de_listed_date": None}),
+            "details": pd.DataFrame(
+                {"symbol": symbols, "listed_date": "2020-01-01", "de_listed_date": None}
+            ),
             "status_changes": pd.DataFrame(),
             "raw_bars": raw,
             "adjusted_bars": adjusted,
-            "memberships": pd.DataFrame([
-                {"stock_symbol": symbol, "l2_code": code, "l2_name": "Sector " + code,
-                 "in_date": "2020-01-01", "out_date": None}
-                for symbol, code in {**{f"S{i:02d}": "801730" for i in range(8)},
-                                     **{f"O{i:02d}": "801740" for i in range(12)}}.items()
-            ]),
+            "memberships": pd.DataFrame(
+                [
+                    {
+                        "stock_symbol": symbol,
+                        "l2_code": code,
+                        "l2_name": "Sector " + code,
+                        "in_date": "2020-01-01",
+                        "out_date": None,
+                    }
+                    for symbol, code in {
+                        **{f"S{i:02d}": "801730" for i in range(8)},
+                        **{f"O{i:02d}": "801740" for i in range(12)},
+                    }.items()
+                ]
+            ),
         }
 
 
@@ -73,12 +101,26 @@ def test_insufficient_data_and_no_signal_runs_are_explicit() -> None:
 
     def insufficient_inputs(date: str) -> dict[str, pd.DataFrame]:
         values = original_insufficient(date)
-        values["memberships"] = values["memberships"].loc[~((values["memberships"]["l2_code"] == "801730") & (values["memberships"]["stock_symbol"] == "S07"))].copy()
+        values["memberships"] = (
+            values["memberships"]
+            .loc[
+                ~(
+                    (values["memberships"]["l2_code"] == "801730")
+                    & (values["memberships"]["stock_symbol"] == "S07")
+                )
+            ]
+            .copy()
+        )
         return values
 
     insufficient.scan_inputs = insufficient_inputs  # type: ignore[method-assign]
     insufficient_result = run_scan("20260812", gateway=insufficient, config=DEFAULTS)
-    assert next(item for item in insufficient_result.sectors if item.sector_code == "801730").state.value == "INSUFFICIENT_DATA"
+    assert (
+        next(
+            item for item in insufficient_result.sectors if item.sector_code == "801730"
+        ).state.value
+        == "INSUFFICIENT_DATA"
+    )
 
     no_signal = OfflineGateway()
     original = no_signal.scan_inputs
@@ -88,10 +130,14 @@ def test_insufficient_data_and_no_signal_runs_are_explicit() -> None:
         values["raw_bars"] = values["raw_bars"].copy()
         values["adjusted_bars"] = values["adjusted_bars"].copy()
         values["raw_bars"].loc[values["raw_bars"]["date"] == pd.Timestamp(date), "volume"] = 100.0
-        values["adjusted_bars"].loc[values["adjusted_bars"]["date"] == pd.Timestamp(date), "close"] = 100.1
+        values["adjusted_bars"].loc[
+            values["adjusted_bars"]["date"] == pd.Timestamp(date), "close"
+        ] = 100.1
         signal_day = values["raw_bars"]["date"] == pd.Timestamp(date)
         for column in ("open", "high", "low", "close"):
-            values["raw_bars"].loc[signal_day, column] = values["adjusted_bars"].loc[signal_day, column].to_numpy()
+            values["raw_bars"].loc[signal_day, column] = (
+                values["adjusted_bars"].loc[signal_day, column].to_numpy()
+            )
         return values
 
     no_signal.scan_inputs = inputs  # type: ignore[method-assign]
@@ -109,14 +155,26 @@ def test_fixture_pipeline_derives_three_day_diffusion_and_leader_proxy() -> None
 
             def set_signal(symbol: str, date: pd.Timestamp) -> None:
                 mask = raw["symbol"].eq(symbol) & raw["date"].eq(date)
-                raw.loc[mask, ["open", "high", "low", "close", "volume"]] = [100.0, 102.7, 100.0, 102.5, 130.0]
+                raw.loc[mask, ["open", "high", "low", "close", "volume"]] = [
+                    100.0,
+                    102.7,
+                    100.0,
+                    102.5,
+                    130.0,
+                ]
                 adjusted.loc[mask, ["open", "high", "low", "close"]] = [100.0, 102.7, 100.0, 102.5]
 
             # Move two of the original final-day signals to the two prior
             # trading days and add one final-day signal.
             for symbol in ("S00", "S01"):
                 final = raw["symbol"].eq(symbol) & raw["date"].eq(dates[-1])
-                raw.loc[final, ["open", "high", "low", "close", "volume"]] = [100.2, 100.3, 99.6, 100.1, 100.0]
+                raw.loc[final, ["open", "high", "low", "close", "volume"]] = [
+                    100.2,
+                    100.3,
+                    99.6,
+                    100.1,
+                    100.0,
+                ]
                 adjusted.loc[final, ["open", "high", "low", "close"]] = [100.2, 100.3, 99.6, 100.1]
             set_signal("S00", dates[-3])
             set_signal("S01", dates[-2])
@@ -129,7 +187,12 @@ def test_fixture_pipeline_derives_three_day_diffusion_and_leader_proxy() -> None
     result = run_scan("20260812", gateway=DiffusionGateway(), config=DEFAULTS)
     sector = next(item for item in result.sectors if item.sector_code == "801730")
     assert sector.state.value == "THREE_DAY_DIFFUSION"
-    assert (sector.three_day_sector_unique, sector.new_1, sector.new_2, sector.new_3) == (4, 1, 1, 2)
+    assert (sector.three_day_sector_unique, sector.new_1, sector.new_2, sector.new_3) == (
+        4,
+        1,
+        1,
+        2,
+    )
     assert sector.liquidity_leader_proxy is False
 
 
@@ -138,10 +201,17 @@ def test_three_day_diffusion_excludes_signal_day_failing_risk_gate() -> None:
         def scan_inputs(self, analysis_date: str) -> dict[str, pd.DataFrame]:
             values = super().scan_inputs(analysis_date)
             dates = pd.bdate_range("2026-01-01", analysis_date)
-            values["status_changes"] = pd.DataFrame([
-                {"symbol": "S00", "change_date": dates[-3], "type": "ADD", "description": "ST"},
-                {"symbol": "S00", "change_date": dates[-2], "type": "REMOVE", "description": "解除ST"},
-            ])
+            values["status_changes"] = pd.DataFrame(
+                [
+                    {"symbol": "S00", "change_date": dates[-3], "type": "ADD", "description": "ST"},
+                    {
+                        "symbol": "S00",
+                        "change_date": dates[-2],
+                        "type": "REMOVE",
+                        "description": "解除ST",
+                    },
+                ]
+            )
             return values
 
     result = run_scan("20260812", gateway=HistoricalRiskStatusGateway(), config=DEFAULTS)

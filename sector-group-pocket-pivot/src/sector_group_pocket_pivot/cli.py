@@ -22,7 +22,15 @@ from .reporting import build_sector_summary, render_markdown
 
 _ROOT = Path(__file__).parents[2]
 _DEFAULT_CONFIG = _ROOT / "config" / "defaults.yml"
-_CANONICAL = ("calendar", "trade_list", "details", "status_changes", "memberships", "raw_bars", "adjusted_bars")
+_CANONICAL = (
+    "calendar",
+    "trade_list",
+    "details",
+    "status_changes",
+    "memberships",
+    "raw_bars",
+    "adjusted_bars",
+)
 
 
 class FixtureGateway:
@@ -34,7 +42,10 @@ class FixtureGateway:
     def scan_inputs(self, analysis_date: str) -> dict[str, pd.DataFrame]:
         missing = [name for name in _CANONICAL if not (self.directory / f"{name}.csv").is_file()]
         if missing:
-            raise ValueError("offline fixture directory is missing: " + ", ".join(f"{name}.csv" for name in missing))
+            raise ValueError(
+                "offline fixture directory is missing: "
+                + ", ".join(f"{name}.csv" for name in missing)
+            )
         return {name: pd.read_csv(self.directory / f"{name}.csv") for name in _CANONICAL}
 
 
@@ -50,7 +61,11 @@ def _range_calendar_dates(calendar: pd.DataFrame, start: str, end: str) -> list[
         dates = dates[flags.to_numpy()]
     start_date = pd.Timestamp(start)
     end_date = pd.Timestamp(end)
-    return [value.strftime("%Y%m%d") for value in dates.sort_values().drop_duplicates() if start_date <= value <= end_date]
+    return [
+        value.strftime("%Y%m%d")
+        for value in dates.sort_values().drop_duplicates()
+        if start_date <= value <= end_date
+    ]
 
 
 def _date_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -110,23 +125,65 @@ def _scan(args: argparse.Namespace) -> int:
     for analysis_date in dates:
         result = run_scan(analysis_date, gateway=gateway, config=config)
         if args.industry:
-            result = replace(result, sectors=tuple(item for item in result.sectors if item.industry_code == args.industry))
+            result = replace(
+                result,
+                sectors=tuple(
+                    item for item in result.sectors if item.industry_code == args.industry
+                ),
+            )
         summary = build_sector_summary(result)
         artifacts: dict[str, bytes] = {
-            "sector_summary.json": json.dumps(summary, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":")).encode("utf-8"),
+            "sector_summary.json": json.dumps(
+                summary, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":")
+            ).encode("utf-8"),
             "report.md": render_markdown(summary).encode("utf-8"),
-            "quality.json": json.dumps(result.quality_metrics, sort_keys=True, allow_nan=False).encode("utf-8"),
-            "stock_signals.parquet": _parquet_bytes(pd.DataFrame([{"symbol": p.symbol, "analysis_date": p.analysis_date, "is_strict": p.is_strict} for p in result.pivots])),
-            "sector_daily.parquet": _parquet_bytes(pd.DataFrame([{"industry_code": s.industry_code, "analysis_date": s.analysis_date, "state": s.state.value, "signals": s.signals} for s in result.sectors])),
+            "quality.json": json.dumps(
+                result.quality_metrics, sort_keys=True, allow_nan=False
+            ).encode("utf-8"),
+            "stock_signals.parquet": _parquet_bytes(
+                pd.DataFrame(
+                    [
+                        {
+                            "symbol": p.symbol,
+                            "analysis_date": p.analysis_date,
+                            "is_strict": p.is_strict,
+                        }
+                        for p in result.pivots
+                    ]
+                )
+            ),
+            "sector_daily.parquet": _parquet_bytes(
+                pd.DataFrame(
+                    [
+                        {
+                            "industry_code": s.industry_code,
+                            "analysis_date": s.analysis_date,
+                            "state": s.state.value,
+                            "signals": s.signals,
+                        }
+                        for s in result.sectors
+                    ]
+                )
+            ),
         }
         digest = hashlib.sha256(args.config.read_bytes()).hexdigest()
-        publish_scan(artifacts, args.output, metadata={"analysis_date": result.analysis_date, "rule_version": result.rule_version, "data_version": result.data_version, "configuration_digest": digest})
+        publish_scan(
+            artifacts,
+            args.output,
+            metadata={
+                "analysis_date": result.analysis_date,
+                "rule_version": result.rule_version,
+                "data_version": result.data_version,
+                "configuration_digest": digest,
+            },
+        )
     print(f"published scan for {dates[-1]} to {args.output / 'latest'}")
     return 0
 
 
 def _parquet_bytes(frame: pd.DataFrame) -> bytes:
     import io
+
     stream = io.BytesIO()
     frame.to_parquet(stream, index=False)
     return stream.getvalue()
@@ -163,12 +220,33 @@ def _event_study(args: argparse.Namespace) -> int:
             dates = pd.to_datetime(prices["date"], errors="coerce")
             return prices.loc[dates.between(pd.Timestamp(start), pd.Timestamp(end))].copy()
         return {
-            symbol: {date: value for date, value in series.items() if start <= pd.Timestamp(date).strftime("%Y%m%d") <= end}
+            symbol: {
+                date: value
+                for date, value in series.items()
+                if start <= pd.Timestamp(date).strftime("%Y%m%d") <= end
+            }
             for symbol, series in prices.items()
         }
 
-    result = evaluate_event(EventStudyContext(event_date=event_date, event_members=tuple(payload["event_members"]), prices=within_range(payload["prices"]), all_a_prices=within_range(payload.get("all_a_prices")) if payload.get("all_a_prices") is not None else None))
-    print(json.dumps(result.__dict__, ensure_ascii=False, sort_keys=True, allow_nan=False, default=lambda value: {str(k): v for k, v in value.items()}))
+    result = evaluate_event(
+        EventStudyContext(
+            event_date=event_date,
+            event_members=tuple(payload["event_members"]),
+            prices=within_range(payload["prices"]),
+            all_a_prices=within_range(payload.get("all_a_prices"))
+            if payload.get("all_a_prices") is not None
+            else None,
+        )
+    )
+    print(
+        json.dumps(
+            result.__dict__,
+            ensure_ascii=False,
+            sort_keys=True,
+            allow_nan=False,
+            default=lambda value: {str(k): v for k, v in value.items()},
+        )
+    )
     return 0
 
 

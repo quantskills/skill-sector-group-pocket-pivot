@@ -15,7 +15,9 @@ def test_cli_rejects_incomplete_date_range(capsys) -> None:
 
 
 @pytest.mark.parametrize("command", ["scan", "event-study"])
-def test_cli_rejects_inverted_date_range_with_argparse_error(command: str, tmp_path: Path, capsys) -> None:
+def test_cli_rejects_inverted_date_range_with_argparse_error(
+    command: str, tmp_path: Path, capsys
+) -> None:
     arguments = [
         command,
         "--start-date",
@@ -50,7 +52,17 @@ def test_event_study_rejects_offline_and_online_together(capsys, tmp_path: Path)
     import pytest
 
     with pytest.raises(SystemExit) as error:
-        main(["event-study", "--date", "20260812", "--offline", "--online", "--offline-fixture", str(tmp_path)])
+        main(
+            [
+                "event-study",
+                "--date",
+                "20260812",
+                "--offline",
+                "--online",
+                "--offline-fixture",
+                str(tmp_path),
+            ]
+        )
     assert error.value.code == 2
     assert "not allowed with argument" in capsys.readouterr().err
 
@@ -68,10 +80,23 @@ def test_event_study_honors_payload_event_date_and_requested_range(capsys, tmp_p
     payload = {
         "event_date": "2026-01-01",
         "event_members": ["A"],
-        "prices": {"A": {"2026-01-01": 100, "2026-01-02": 101, "2026-01-06": 106, "2026-01-07": 200}},
+        "prices": {
+            "A": {"2026-01-01": 100, "2026-01-02": 101, "2026-01-06": 106, "2026-01-07": 200}
+        },
     }
     tmp_path.joinpath("event_study.json").write_text(json.dumps(payload), encoding="utf-8")
-    code = main(["event-study", "--start-date", "20260101", "--end-date", "20260106", "--offline", "--offline-fixture", str(tmp_path)])
+    code = main(
+        [
+            "event-study",
+            "--start-date",
+            "20260101",
+            "--end-date",
+            "20260106",
+            "--offline",
+            "--offline-fixture",
+            str(tmp_path),
+        ]
+    )
     assert code == 0
     result = json.loads(capsys.readouterr().out)
     assert result["event_date"] == "2026-01-01"

@@ -55,7 +55,9 @@ def _rules(context: PivotContext) -> tuple[PivotRules, tuple[FailureReason, ...]
     return pivot, selected + tuple(reason for reason in _FAILURE_PRIORITY if reason not in selected)
 
 
-def _base_rows(panel: pd.DataFrame, base: BaseResult | None, analysis_position: int) -> pd.DataFrame:
+def _base_rows(
+    panel: pd.DataFrame, base: BaseResult | None, analysis_position: int
+) -> pd.DataFrame:
     historical = panel.iloc[:analysis_position]
     if base is None or base.window is None:
         return historical.iloc[0:0]
@@ -112,9 +114,21 @@ def detect_pocket_pivot(context: PivotContext) -> PivotResult:
     base = context.base
     base_high = base.base_high if base else float("nan")
     required_columns = {
-        "date", "adjusted_open", "adjusted_high", "adjusted_low", "adjusted_close",
-        "adjusted_return", "atr20_percent_prior", "raw_high", "raw_low", "raw_volume",
-        "prior_volume_ma20", "ma10", "ma20", "raw_amount", "prior_amount_ma20",
+        "date",
+        "adjusted_open",
+        "adjusted_high",
+        "adjusted_low",
+        "adjusted_close",
+        "adjusted_return",
+        "atr20_percent_prior",
+        "raw_high",
+        "raw_low",
+        "raw_volume",
+        "prior_volume_ma20",
+        "ma10",
+        "ma20",
+        "raw_amount",
+        "prior_amount_ma20",
     }
     if not required_columns.issubset(panel.columns):
         return PivotResult(
@@ -151,14 +165,22 @@ def detect_pocket_pivot(context: PivotContext) -> PivotResult:
     all_prior_close = pd.to_numeric(panel["adjusted_close"], errors="coerce").shift(1)
     down_days = base_close < all_prior_close.reindex(base_rows.index)
     down_rows = base_rows.loc[down_days.fillna(False)]
-    down_volume = pd.to_numeric(down_rows.get("raw_volume", pd.Series(dtype=float)), errors="coerce")
-    max_down_volume = float(down_volume.max()) if len(down_volume) and down_volume.notna().all() else float("nan")
+    down_volume = pd.to_numeric(
+        down_rows.get("raw_volume", pd.Series(dtype=float)), errors="coerce"
+    )
+    max_down_volume = (
+        float(down_volume.max()) if len(down_volume) and down_volume.notna().all() else float("nan")
+    )
     if len(down_rows) == 0 or not _finite(max_down_volume):
         failures.add(FailureReason.INSUFFICIENT_DOWN_DAYS)
 
     adjusted_return = _value(row, "adjusted_return")
     atr_percent_prior = _value(row, "atr20_percent_prior")
-    required_return = max(pivot.min_return, pivot.atr_return_multiplier * atr_percent_prior) if _finite(atr_percent_prior) else inf
+    required_return = (
+        max(pivot.min_return, pivot.atr_return_multiplier * atr_percent_prior)
+        if _finite(atr_percent_prior)
+        else inf
+    )
     if not (
         _finite(close)
         and _finite(prior_close)
@@ -171,17 +193,27 @@ def detect_pocket_pivot(context: PivotContext) -> PivotResult:
         failures.add(FailureReason.WEAK_PRICE_ACTION)
 
     volume = _value(row, "raw_volume")
-    volume_to_max = volume / max_down_volume if _finite(volume) and _finite(max_down_volume) and max_down_volume else float("nan")
+    volume_to_max = (
+        volume / max_down_volume
+        if _finite(volume) and _finite(max_down_volume) and max_down_volume
+        else float("nan")
+    )
     if not (_finite(volume_to_max) and volume_to_max >= 1.0):
         failures.add(FailureReason.VOLUME_NOT_EXCEED_DOWN_DAY)
 
     prior_volume_ma = _value(row, "prior_volume_ma20")
-    volume_ratio = volume / prior_volume_ma if _finite(volume) and _finite(prior_volume_ma) and prior_volume_ma else float("nan")
+    volume_ratio = (
+        volume / prior_volume_ma
+        if _finite(volume) and _finite(prior_volume_ma) and prior_volume_ma
+        else float("nan")
+    )
     if not (_finite(volume_ratio) and volume_ratio >= pivot.min_volume_ratio):
         failures.add(FailureReason.LOW_VOLUME_RATIO)
 
     bar_range = adjusted_high - adjusted_low
-    close_location = (close - adjusted_low) / bar_range if _finite(bar_range) and bar_range else float("nan")
+    close_location = (
+        (close - adjusted_low) / bar_range if _finite(bar_range) and bar_range else float("nan")
+    )
     if not (_finite(close_location) and close_location >= pivot.min_close_location):
         failures.add(FailureReason.LOW_CLOSE_LOCATION)
 
@@ -192,8 +224,7 @@ def detect_pocket_pivot(context: PivotContext) -> PivotResult:
     extension20 = close / ma20 - 1.0 if _finite(close) and _finite(ma20) and ma20 else inf
     if (
         extension10 < pivot.min_ma10_extension
-        or
-        extension10 > pivot.max_ma10_extension
+        or extension10 > pivot.max_ma10_extension
         or extension20 > pivot.max_ma20_extension
         or prior_extension > pivot.max_prior_base_extension
     ):
@@ -201,7 +232,12 @@ def detect_pocket_pivot(context: PivotContext) -> PivotResult:
 
     signal_amount = _value(row, "raw_amount")
     prior_amount = _value(row, "prior_amount_ma20")
-    if signal_amount < pivot.min_signal_amount or prior_amount < pivot.min_prior_amount or not _finite(signal_amount) or not _finite(prior_amount):
+    if (
+        signal_amount < pivot.min_signal_amount
+        or prior_amount < pivot.min_prior_amount
+        or not _finite(signal_amount)
+        or not _finite(prior_amount)
+    ):
         failures.add(FailureReason.LOW_LIQUIDITY)
 
     all_reasons = tuple(reason for reason in priority if reason in failures)

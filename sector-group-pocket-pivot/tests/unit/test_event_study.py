@@ -48,9 +48,7 @@ def test_missing_endpoint_is_not_forward_filled() -> None:
             {"date": "2026-01-02", "symbol": "A", "adjusted_close": 101.0},
         ]
     )
-    result = evaluate_event(
-        EventStudyContext("2026-01-01", ("A",), prices), horizons=(1, 5)
-    )
+    result = evaluate_event(EventStudyContext("2026-01-01", ("A",), prices), horizons=(1, 5))
     assert result.sample_size[1] == 1
     assert result.sample_size[5] == 0
     assert result.industry_return[5] is None

@@ -28,7 +28,9 @@ def _sha256(path: Path) -> str:
 
 
 def _json_bytes(value: Any) -> bytes:
-    return json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return json.dumps(
+        value, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
 
 
 def _copy_artifact(value: bytes | bytearray | str | Path, destination: Path) -> None:
@@ -152,13 +154,21 @@ def validate_publication(output_root: Path) -> dict[str, Any]:
         files = manifest.get("files")
         if not isinstance(files, dict):
             raise PublicationError("manifest files must be a mapping")
-        actual = {path.name for path in latest.iterdir() if path.is_file() and path.name != "MANIFEST.json"}
+        actual = {
+            path.name
+            for path in latest.iterdir()
+            if path.is_file() and path.name != "MANIFEST.json"
+        }
         if set(files) != actual:
             raise PublicationError("manifest artifact set does not match filesystem")
         for name, record in files.items():
             if not isinstance(name, str) or Path(name).name != name or Path(name).is_absolute():
                 raise PublicationError(f"manifest contains an unsafe artifact name: {name}")
-            if not isinstance(record, dict) or not isinstance(record.get("sha256"), str) or not isinstance(record.get("bytes"), int):
+            if (
+                not isinstance(record, dict)
+                or not isinstance(record.get("sha256"), str)
+                or not isinstance(record.get("bytes"), int)
+            ):
                 raise PublicationError(f"manifest record is invalid: {name}")
             path = latest / name
             if not path.is_file():

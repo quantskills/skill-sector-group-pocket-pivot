@@ -66,7 +66,9 @@ def _metric(values: list[float]) -> float | None:
     return sum(values) / len(values) if values else None
 
 
-def evaluate_event(context: EventStudyContext, horizons: tuple[int, ...] = (1, 5, 10, 20)) -> EventStudyResult:
+def evaluate_event(
+    context: EventStudyContext, horizons: tuple[int, ...] = (1, 5, 10, 20)
+) -> EventStudyResult:
     """Evaluate fixed event-date members at observed endpoints only."""
     if not horizons or any(type(horizon) is not int or horizon <= 0 for horizon in horizons):
         raise ValueError("horizons must contain positive integers")
@@ -74,14 +76,11 @@ def evaluate_event(context: EventStudyContext, horizons: tuple[int, ...] = (1, 5
     event_date = pd.Timestamp(str(context.event_date)).normalize()
     cohort = tuple(dict.fromkeys(context.event_members))
     member_prices = _price_series(context.prices)
-    market_prices = _price_series(context.all_a_prices) if context.all_a_prices is not None else None
+    market_prices = (
+        _price_series(context.all_a_prices) if context.all_a_prices is not None else None
+    )
     observed_dates = sorted(
-        {
-            date
-            for series in member_prices.values()
-            for date in series.index
-            if date > event_date
-        }
+        {date for series in member_prices.values() for date in series.index if date > event_date}
         | (
             {
                 date
@@ -109,9 +108,7 @@ def evaluate_event(context: EventStudyContext, horizons: tuple[int, ...] = (1, 5
             if series is None or event_date not in series.index:
                 continue
             event_price = float(series.loc[event_date])
-            endpoint_date = (
-                observed_dates[horizon - 1] if horizon <= len(observed_dates) else None
-            )
+            endpoint_date = observed_dates[horizon - 1] if horizon <= len(observed_dates) else None
             if endpoint_date is None:
                 continue
             if endpoint_date not in series.index:
@@ -136,7 +133,11 @@ def evaluate_event(context: EventStudyContext, horizons: tuple[int, ...] = (1, 5
         all_a_return[horizon] = _metric(market_returns)
         industry_value = industry_return[horizon]
         market_value = all_a_return[horizon]
-        excess_return[horizon] = industry_value - market_value if industry_value is not None and market_value is not None else None
+        excess_return[horizon] = (
+            industry_value - market_value
+            if industry_value is not None and market_value is not None
+            else None
+        )
         win_rate[horizon] = (
             sum(value > 0.0 for value in member_returns) / len(member_returns)
             if member_returns

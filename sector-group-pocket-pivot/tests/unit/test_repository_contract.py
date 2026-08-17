@@ -7,7 +7,18 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_required_runtime_and_skill_files_exist() -> None:
-    required = ["SKILL.md", "README.md", "README.en.md", "AGENTS.md", "CLAUDE.md", "HERMES.md", "OPENCLAW.md", "skill.json", "LICENSE", "sector-group-pocket-pivot/SKILL.md"]
+    required = [
+        "SKILL.md",
+        "README.md",
+        "README.en.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "HERMES.md",
+        "OPENCLAW.md",
+        "skill.json",
+        "LICENSE",
+        "sector-group-pocket-pivot/SKILL.md",
+    ]
     assert all((ROOT / item).is_file() for item in required)
 
 

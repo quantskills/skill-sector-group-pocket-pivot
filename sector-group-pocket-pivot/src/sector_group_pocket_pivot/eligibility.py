@@ -38,9 +38,13 @@ def active_l2_memberships(members: pd.DataFrame, analysis_date: pd.Timestamp) ->
 
     result = members.copy()
     result["in_date"] = result["in_date"].map(_date)
-    result["out_date"] = result["out_date"].map(lambda value: pd.NaT if pd.isna(value) else _date(value))
+    result["out_date"] = result["out_date"].map(
+        lambda value: pd.NaT if pd.isna(value) else _date(value)
+    )
     point = _date(analysis_date)
-    active = result["in_date"].le(point) & (result["out_date"].isna() | result["out_date"].gt(point))
+    active = result["in_date"].le(point) & (
+        result["out_date"].isna() | result["out_date"].gt(point)
+    )
     result = result.loc[active].copy()
     if result["stock_symbol"].duplicated().any():
         raise DataContractError("duplicate active stock/L2 membership")
@@ -74,17 +78,26 @@ def _risk_warning(symbol_changes: pd.DataFrame, symbol: str, point: pd.Timestamp
     if events.empty:
         return False
     events["_event_text"] = events.apply(
-        lambda event: " ".join(str(event.get(column, "")) for column in ("type", "description", "name")),
+        lambda event: " ".join(
+            str(event.get(column, "")) for column in ("type", "description", "name")
+        ),
         axis=1,
     )
-    events["_is_removal"] = events["_event_text"].str.upper().map(
-        lambda text: int(any(token in text for token in ("REMOVE", "DELETE", "CANCEL", "解除", "撤销", "取消")))
+    events["_is_removal"] = (
+        events["_event_text"]
+        .str.upper()
+        .map(
+            lambda text: int(
+                any(
+                    token in text
+                    for token in ("REMOVE", "DELETE", "CANCEL", "解除", "撤销", "取消")
+                )
+            )
+        )
     )
     # No source timestamp is available, so removals precede additions on a
     # shared date, and the remaining event text provides a stable tie-break.
-    events = events.sort_values(
-        ["_change_date", "_is_removal", "_event_text"], kind="mergesort"
-    )
+    events = events.sort_values(["_change_date", "_is_removal", "_event_text"], kind="mergesort")
     active = False
     for _, event in events.iterrows():
         text = event["_event_text"].upper()
@@ -149,13 +162,19 @@ def _eligible_from_universe(
     if min_listing_days < 1:
         raise ValueError("min_listing_days must be positive")
     detail_symbol = _symbol_column(details, "symbol", "stock_symbol")
-    detail_by_symbol = details.assign(_symbol=details[detail_symbol].astype(str)).set_index("_symbol")
+    detail_by_symbol = details.assign(_symbol=details[detail_symbol].astype(str)).set_index(
+        "_symbol"
+    )
     panel = panel.copy()
     panel["date"] = panel["date"].map(_date)
     panel["symbol"] = panel["symbol"].astype(str)
     panel = panel.loc[panel["date"].le(point)]
     if isinstance(calendar, pd.DataFrame):
-        calendar_values = calendar.loc[calendar["is_trade"].astype(bool), "nature_date"] if "is_trade" in calendar.columns else calendar["nature_date"]
+        calendar_values = (
+            calendar.loc[calendar["is_trade"].astype(bool), "nature_date"]
+            if "is_trade" in calendar.columns
+            else calendar["nature_date"]
+        )
     else:
         calendar_values = calendar
     market_dates = _dates(calendar_values)
@@ -179,9 +198,7 @@ def _eligible_from_universe(
                 reason = "RISK_WARNING"
             else:
                 rows = panel.loc[panel["symbol"].eq(symbol) & panel["date"].eq(point)]
-                history = panel.loc[
-                    panel["symbol"].eq(symbol) & panel["date"].ge(listed)
-                ].copy()
+                history = panel.loc[panel["symbol"].eq(symbol) & panel["date"].ge(listed)].copy()
                 valid_history = history.loc[
                     history["raw_volume"].gt(0)
                     & history["raw_amount"].gt(0)
@@ -198,10 +215,15 @@ def _eligible_from_universe(
                 else:
                     row = rows.iloc[0]
                     status = row.get("raw_trade_status", 0)
-                    suspended = (isinstance(status, str) and status.upper() in {"SUSPENDED", "SUSPEND", "停牌"}) or (not isinstance(status, str) and status != 0)
+                    suspended = (
+                        isinstance(status, str)
+                        and status.upper() in {"SUSPENDED", "SUSPEND", "停牌"}
+                    ) or (not isinstance(status, str) and status != 0)
                     if suspended:
                         reason = "SUSPENDED"
-                    elif float(row.get("raw_volume", 0)) <= 0 or float(row.get("raw_amount", 0)) <= 0:
+                    elif (
+                        float(row.get("raw_volume", 0)) <= 0 or float(row.get("raw_amount", 0)) <= 0
+                    ):
                         reason = "NON_POSITIVE_LIQUIDITY"
                     elif float(row.get("raw_high", 0)) <= float(row.get("raw_low", 0)):
                         reason = "ONE_PRICE_BAR"

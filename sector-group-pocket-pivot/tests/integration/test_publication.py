@@ -18,7 +18,12 @@ def _summary() -> dict[str, object]:
         "coverage": {"scanned": 0, "eligible": 0, "rejected": 0, "sector_count": 0},
         "sectors": [],
         "stock_rejections": [],
-        "quality_metrics": {"scanned": 0, "eligible": 0, "rejected": 0, "corporate_action_mismatches": 0},
+        "quality_metrics": {
+            "scanned": 0,
+            "eligible": 0,
+            "rejected": 0,
+            "corporate_action_mismatches": 0,
+        },
         "warnings": [],
         "disclaimer": "仅供研究与教育，不构成投资建议，不承诺收益。",
     }
@@ -42,7 +47,10 @@ def test_publish_scan_writes_hash_manifest_and_replaces_latest(tmp_path: Path) -
     manifest = publish_scan(artifacts, tmp_path)
     assert manifest["validation_status"] == "pass"
     assert (tmp_path / "latest" / "MANIFEST.json").is_file()
-    assert manifest["files"]["sector_summary.json"]["sha256"] == validate_publication(tmp_path)["files"]["sector_summary.json"]["sha256"]
+    assert (
+        manifest["files"]["sector_summary.json"]["sha256"]
+        == validate_publication(tmp_path)["files"]["sector_summary.json"]["sha256"]
+    )
 
 
 def test_hash_mismatch_is_rejected_without_touching_latest(tmp_path: Path) -> None:
@@ -57,7 +65,9 @@ def test_hash_mismatch_is_rejected_without_touching_latest(tmp_path: Path) -> No
 
 
 def test_manifest_must_match_filesystem_and_record_byte_counts(tmp_path: Path) -> None:
-    publish_scan({"sector_summary.json": json.dumps(_summary()).encode(), "report.md": b"report\n"}, tmp_path)
+    publish_scan(
+        {"sector_summary.json": json.dumps(_summary()).encode(), "report.md": b"report\n"}, tmp_path
+    )
     latest = tmp_path / "latest"
     (latest / "unrecorded.txt").write_text("extra", encoding="utf-8")
     with pytest.raises(PublicationError, match="artifact set"):
@@ -72,8 +82,12 @@ def test_manifest_must_match_filesystem_and_record_byte_counts(tmp_path: Path) -
         validate_publication(tmp_path)
 
 
-def test_publish_fsyncs_output_directory_after_replace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_publish_fsyncs_output_directory_after_replace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     fsynced: list[Path] = []
     monkeypatch.setattr(publication, "_fsync_directory", fsynced.append)
-    publish_scan({"sector_summary.json": json.dumps(_summary()).encode(), "report.md": b"report\n"}, tmp_path)
+    publish_scan(
+        {"sector_summary.json": json.dumps(_summary()).encode(), "report.md": b"report\n"}, tmp_path
+    )
     assert fsynced == [tmp_path]

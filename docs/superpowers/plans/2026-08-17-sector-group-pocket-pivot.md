@@ -253,16 +253,49 @@ from sector_group_pocket_pivot.normalization import align_bars, normalize_daily
 
 
 def test_align_bars_keeps_adjusted_prices_and_raw_liquidity() -> None:
-    raw = pd.DataFrame([{"date": "20260812", "symbol": "000001.SZ", "open": 10.0, "high": 11.0, "low": 9.8, "close": 10.8, "pre_close": 10.0, "volume": 100.0, "amount": 1080.0, "trade_status": 0, "limit_up": 11.0, "limit_down": 9.0}])
-    adjusted = pd.DataFrame([{"date": "20260812", "symbol": "000001.SZ", "open": 5.0, "high": 5.5, "low": 4.9, "close": 5.4}])
-    panel = align_bars(normalize_daily(raw, adjusted=False), normalize_daily(adjusted, adjusted=True))
+    raw = pd.DataFrame(
+        [
+            {
+                "date": "20260812",
+                "symbol": "000001.SZ",
+                "open": 10.0,
+                "high": 11.0,
+                "low": 9.8,
+                "close": 10.8,
+                "pre_close": 10.0,
+                "volume": 100.0,
+                "amount": 1080.0,
+                "trade_status": 0,
+                "limit_up": 11.0,
+                "limit_down": 9.0,
+            }
+        ]
+    )
+    adjusted = pd.DataFrame(
+        [
+            {
+                "date": "20260812",
+                "symbol": "000001.SZ",
+                "open": 5.0,
+                "high": 5.5,
+                "low": 4.9,
+                "close": 5.4,
+            }
+        ]
+    )
+    panel = align_bars(
+        normalize_daily(raw, adjusted=False), normalize_daily(adjusted, adjusted=True)
+    )
     assert panel.loc[0, "adjusted_close"] == 5.4
     assert panel.loc[0, "raw_volume"] == 100.0
     assert panel.loc[0, "raw_amount"] == 1080.0
 
 
 def test_duplicate_symbol_date_is_rejected() -> None:
-    frame = pd.DataFrame([{"date": "20260812", "symbol": "000001.SZ", "open": 1, "high": 1, "low": 1, "close": 1}] * 2)
+    frame = pd.DataFrame(
+        [{"date": "20260812", "symbol": "000001.SZ", "open": 1, "high": 1, "low": 1, "close": 1}]
+        * 2
+    )
     with pytest.raises(DataContractError, match="duplicate"):
         normalize_daily(frame, adjusted=True)
 ```
@@ -309,7 +342,18 @@ from sector_group_pocket_pivot.indicators import add_indicators
 
 
 def test_true_range_uses_previous_adjusted_close() -> None:
-    panel = pd.DataFrame({"symbol": ["A"] * 3, "date": pd.date_range("2026-01-01", periods=3), "adjusted_open": [10, 12, 11], "adjusted_high": [11, 13, 12], "adjusted_low": [9, 11, 10], "adjusted_close": [10, 12, 11], "raw_volume": [100, 200, 150], "raw_amount": [1e8, 2e8, 1.5e8]})
+    panel = pd.DataFrame(
+        {
+            "symbol": ["A"] * 3,
+            "date": pd.date_range("2026-01-01", periods=3),
+            "adjusted_open": [10, 12, 11],
+            "adjusted_high": [11, 13, 12],
+            "adjusted_low": [9, 11, 10],
+            "adjusted_close": [10, 12, 11],
+            "raw_volume": [100, 200, 150],
+            "raw_amount": [1e8, 2e8, 1.5e8],
+        }
+    )
     result = add_indicators(panel, atr_window=2)
     assert result.loc[1, "true_range"] == 3.0
 
@@ -361,14 +405,18 @@ from sector_group_pocket_pivot.config import load_config
 
 
 def test_selects_longest_valid_window(base_panel, defaults_path) -> None:
-    result = find_longest_base(base_panel, base_panel["date"].max(), load_config(defaults_path).base)
+    result = find_longest_base(
+        base_panel, base_panel["date"].max(), load_config(defaults_path).base
+    )
     assert result.valid is True
     assert result.length == 40
     assert result.end_date < base_panel["date"].max()
 
 
 def test_odd_window_excludes_middle_only_from_half_comparison(base_panel_15, defaults_path) -> None:
-    result = find_longest_base(base_panel_15, base_panel_15["date"].max(), load_config(defaults_path).base)
+    result = find_longest_base(
+        base_panel_15, base_panel_15["date"].max(), load_config(defaults_path).base
+    )
     assert result.diagnostics["front_count"] == 7
     assert result.diagnostics["back_count"] == 7
     assert result.diagnostics["base_count"] == 15
@@ -413,13 +461,19 @@ from sector_group_pocket_pivot.eligibility import active_l2_memberships, eligibl
 
 
 def test_out_date_is_exclusive() -> None:
-    members = pd.DataFrame([{"stock_symbol": "A", "l2_code": "801001", "in_date": "20260101", "out_date": "20260601"}])
-    assert active_l2_memberships(members, pd.Timestamp("2026-05-31"))["stock_symbol"].tolist() == ["A"]
+    members = pd.DataFrame(
+        [{"stock_symbol": "A", "l2_code": "801001", "in_date": "20260101", "out_date": "20260601"}]
+    )
+    assert active_l2_memberships(members, pd.Timestamp("2026-05-31"))["stock_symbol"].tolist() == [
+        "A"
+    ]
     assert active_l2_memberships(members, pd.Timestamp("2026-06-01")).empty
 
 
 def test_current_membership_does_not_backfill_history() -> None:
-    members = pd.DataFrame([{"stock_symbol": "A", "l2_code": "801001", "in_date": "20260701", "out_date": None}])
+    members = pd.DataFrame(
+        [{"stock_symbol": "A", "l2_code": "801001", "in_date": "20260701", "out_date": None}]
+    )
     assert active_l2_memberships(members, pd.Timestamp("2026-06-30")).empty
 ```
 
@@ -536,7 +590,13 @@ def test_interpolation_is_bounded(value: float) -> None:
 
 def test_total_uses_approved_weights(scoring_context) -> None:
     result = score_pivot(scoring_context)
-    expected = 0.30 * result.volume + 0.25 * result.close + 0.20 * result.base + 0.15 * result.position + 0.10 * result.liquidity
+    expected = (
+        0.30 * result.volume
+        + 0.25 * result.close
+        + 0.20 * result.base
+        + 0.15 * result.position
+        + 0.10 * result.liquidity
+    )
     assert result.total == pytest.approx(expected)
 ```
 
@@ -592,7 +652,10 @@ def test_zero_market_rate_is_json_safe() -> None:
 
 
 def test_daily_resonance_precedes_three_day_state(valid_daily_and_three_day_context) -> None:
-    assert classify_sector(valid_daily_and_three_day_context).state is SectorState.DAILY_GROUP_RESONANCE
+    assert (
+        classify_sector(valid_daily_and_three_day_context).state
+        is SectorState.DAILY_GROUP_RESONANCE
+    )
 ```
 
 - [ ] **Step 2: Run tests and verify RED**
@@ -643,7 +706,13 @@ def test_group_score_uses_approved_weights(group_context) -> None:
 
     result = score_group(group_context)
     assert result is not None
-    assert result.total == pytest.approx(0.30 * result.trigger_rate + 0.25 * result.market_excess + 0.20 * result.median_quality + 0.15 * result.breadth + 0.10 * result.price_confirmation)
+    assert result.total == pytest.approx(
+        0.30 * result.trigger_rate
+        + 0.25 * result.market_excess
+        + 0.20 * result.median_quality
+        + 0.15 * result.breadth
+        + 0.10 * result.price_confirmation
+    )
 
 
 def test_event_study_keeps_event_date_cohort(event_context) -> None:
@@ -1001,7 +1070,18 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_required_runtime_and_skill_files_exist() -> None:
-    required = ["SKILL.md", "README.md", "README.en.md", "AGENTS.md", "CLAUDE.md", "HERMES.md", "OPENCLAW.md", "skill.json", "LICENSE", "sector-group-pocket-pivot/SKILL.md"]
+    required = [
+        "SKILL.md",
+        "README.md",
+        "README.en.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "HERMES.md",
+        "OPENCLAW.md",
+        "skill.json",
+        "LICENSE",
+        "sector-group-pocket-pivot/SKILL.md",
+    ]
     assert all((ROOT / item).is_file() for item in required)
 
 
@@ -1114,7 +1194,11 @@ from sector_group_pocket_pivot.validation import agreement_rate, validate_manual
 
 
 def test_agreement_rate_counts_only_reviewed_rows() -> None:
-    rows = [{"reviewed": True, "matches": True}, {"reviewed": True, "matches": False}, {"reviewed": False, "matches": True}]
+    rows = [
+        {"reviewed": True, "matches": True},
+        {"reviewed": True, "matches": False},
+        {"reviewed": False, "matches": True},
+    ]
     assert agreement_rate(rows) == 0.5
 
 

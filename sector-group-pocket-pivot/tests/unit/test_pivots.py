@@ -83,12 +83,36 @@ def test_first_break_above_base_is_breakout(valid_context: PivotContext) -> None
 @pytest.mark.parametrize(
     ("mutation", "reason"),
     [
-        (lambda frame: frame.__setitem__("raw_volume", frame["raw_volume"].where(frame.index != 20, 99_999)), FailureReason.VOLUME_NOT_EXCEED_DOWN_DAY),
-        (lambda frame: frame.__setitem__("raw_amount", frame["raw_amount"].where(frame.index != 20, 1)), FailureReason.LOW_LIQUIDITY),
-        (lambda frame: (frame.__setitem__("raw_high", frame["raw_high"].where(frame.index != 20, frame.loc[20, "adjusted_close"])), frame.__setitem__("raw_low", frame["raw_low"].where(frame.index != 20, frame.loc[20, "adjusted_close"]))), FailureReason.ONE_PRICE_LIMIT),
+        (
+            lambda frame: frame.__setitem__(
+                "raw_volume", frame["raw_volume"].where(frame.index != 20, 99_999)
+            ),
+            FailureReason.VOLUME_NOT_EXCEED_DOWN_DAY,
+        ),
+        (
+            lambda frame: frame.__setitem__(
+                "raw_amount", frame["raw_amount"].where(frame.index != 20, 1)
+            ),
+            FailureReason.LOW_LIQUIDITY,
+        ),
+        (
+            lambda frame: (
+                frame.__setitem__(
+                    "raw_high",
+                    frame["raw_high"].where(frame.index != 20, frame.loc[20, "adjusted_close"]),
+                ),
+                frame.__setitem__(
+                    "raw_low",
+                    frame["raw_low"].where(frame.index != 20, frame.loc[20, "adjusted_close"]),
+                ),
+            ),
+            FailureReason.ONE_PRICE_LIMIT,
+        ),
     ],
 )
-def test_hard_gate_failures_are_reported(valid_context: PivotContext, mutation, reason: FailureReason) -> None:
+def test_hard_gate_failures_are_reported(
+    valid_context: PivotContext, mutation, reason: FailureReason
+) -> None:
     mutation(valid_context.panel)
     result = detect_pocket_pivot(valid_context)
     assert reason in result.all_failure_reasons
@@ -138,7 +162,9 @@ def test_position_gate_accepts_exact_configured_boundary(
         extensions[field] = (
             valid_context.panel.loc[19, "adjusted_close"] / valid_context.base.base_high - 1.0
         )
-    context = replace(valid_context, rules=replace(valid_context.rules, **{field: extensions[field]}))
+    context = replace(
+        valid_context, rules=replace(valid_context.rules, **{field: extensions[field]})
+    )
 
     result = detect_pocket_pivot(context)
 
@@ -218,8 +244,13 @@ def test_trend_continuation_is_typed_after_other_signal_types(valid_context: Piv
     trend_context = replace(
         valid_context,
         base=BaseResult(
-            window=20, base_high=99.0, base_low=98.0, base_range=1 / 98,
-            contraction_conditions=2, normalized_slope=0.0, valid=True,
+            window=20,
+            base_high=99.0,
+            base_low=98.0,
+            base_range=1 / 98,
+            contraction_conditions=2,
+            normalized_slope=0.0,
+            valid=True,
         ),
     )
     result = detect_pocket_pivot(trend_context)
