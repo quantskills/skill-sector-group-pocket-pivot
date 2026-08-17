@@ -60,6 +60,7 @@ class ScoreRules:
     quality_weights: tuple[float, ...]
     group_weights: tuple[float, ...]
     volume_nodes: tuple[Node, ...]
+    prior_volume_nodes: tuple[Node, ...]
     close_location_nodes: tuple[Node, ...]
     body_gain_nodes: tuple[Node, ...]
     upper_shadow_nodes: tuple[Node, ...]
@@ -220,6 +221,7 @@ def load_config(path: Path) -> RuleConfig:
         quality_weights=_weights(score_raw, "quality_weights"),
         group_weights=_weights(score_raw, "group_weights"),
         volume_nodes=_nodes(score_raw, "volume_nodes"),
+        prior_volume_nodes=_nodes(score_raw, "prior_volume_nodes"),
         close_location_nodes=_nodes(score_raw, "close_location_nodes"),
         body_gain_nodes=_nodes(score_raw, "body_gain_nodes"),
         upper_shadow_nodes=_nodes(score_raw, "upper_shadow_nodes"),

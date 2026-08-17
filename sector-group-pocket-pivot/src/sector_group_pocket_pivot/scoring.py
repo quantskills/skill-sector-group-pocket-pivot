@@ -112,7 +112,7 @@ def score_pivot(context: PivotContext) -> QualityComponents:
     volume_ratio = _float(row, "raw_volume") / max_down_volume if max_down_volume else float("nan")
     prior_volume_ratio = _float(row, "raw_volume") / _float(row, "prior_volume_ma20")
     volume = 0.60 * _mapped(volume_ratio, score.volume_nodes) + 0.40 * _mapped(
-        prior_volume_ratio, score.volume_nodes
+        prior_volume_ratio, score.prior_volume_nodes
     )
 
     close = 0.50 * _mapped(_float(row, "close_location"), score.close_location_nodes)

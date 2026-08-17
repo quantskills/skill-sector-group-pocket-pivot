@@ -86,6 +86,29 @@ def test_interpolation_matches_approved_nodes() -> None:
     assert interpolate_score(3.0, nodes) == 100.0
 
 
+@pytest.mark.parametrize(
+    ("ratio", "expected"),
+    [(1.35, 62.5), (1.75, 87.5)],
+)
+def test_prior_volume_interpolation_matches_intermediate_approved_boundaries(
+    ratio: float, expected: float
+) -> None:
+    nodes = ((1.2, 50.0), (1.5, 75.0), (2.0, 100.0))
+
+    assert interpolate_score(ratio, nodes) == pytest.approx(expected)
+
+
+def test_prior_volume_ratio_uses_separate_mapping(scoring_context: PivotContext) -> None:
+    scoring_context.panel.loc[40, "raw_volume"] = 200.0
+    scoring_context.panel.loc[40, "prior_volume_ma20"] = 200.0 / 1.75
+    scoring_context.panel.loc[0:39, "raw_volume"] = 100.0
+    scoring_context.panel.loc[0:39, "adjusted_return"] = -0.01
+
+    result = score_pivot(scoring_context)
+
+    assert result.volume_strength == pytest.approx(0.60 * 100.0 + 0.40 * 87.5)
+
+
 def test_interpolation_handles_peaked_nodes_and_clamps() -> None:
     nodes = ((0.0, 0.0), (1.0, 100.0), (2.0, 0.0))
     assert interpolate_score(-1.0, nodes) == 0.0

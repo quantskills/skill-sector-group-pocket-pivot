@@ -49,3 +49,23 @@ Scope: deterministic stock-level pocket-pivot quality scoring
 ## Notes
 
 The environment could not initialize uv’s default cache under the restricted filesystem. Verification used `/tmp/pocket-pivot-uv-cache`; no credentials, network calls, or unrelated project files were involved.
+
+## Task 8 fix round 1
+
+Date: 2026-08-17
+
+### Review finding addressed
+
+- Added the separate approved `prior_volume_nodes` mapping (`1.2→50`, `1.5→75`, `2.0→100`) and routed it only to the prior-MA20-volume ratio. The max-down-volume ratio continues to use `volume_nodes` (`1.0→50`, `1.2→70`, `1.5→90`, `2.0→100`).
+- Added tests for intermediate prior-volume ratios at `1.35` (`62.5`) and `1.75` (`87.5`), plus a score-level regression that distinguishes the mappings.
+
+### Verification
+
+- `UV_CACHE_DIR=/tmp/pocket-pivot-uv-cache uv run pytest sector-group-pocket-pivot/tests/unit/test_config.py::test_defaults_encode_approved_contract sector-group-pocket-pivot/tests/unit/test_scoring.py::test_prior_volume_interpolation_matches_intermediate_approved_boundaries sector-group-pocket-pivot/tests/unit/test_scoring.py::test_prior_volume_ratio_uses_separate_mapping -q`
+  - `4 passed`
+- `UV_CACHE_DIR=/tmp/pocket-pivot-uv-cache uv run pytest -q`
+  - `109 passed in 3.38s`
+- `UV_CACHE_DIR=/tmp/pocket-pivot-uv-cache uv run ruff check sector-group-pocket-pivot/src sector-group-pocket-pivot/tests`
+  - `All checks passed!`
+- `git diff --check`
+  - passed

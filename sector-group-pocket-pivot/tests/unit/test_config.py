@@ -26,6 +26,7 @@ def test_defaults_encode_approved_contract() -> None:
     assert config.pivot.min_close_location == 0.60
     assert config.group.min_fisher_pvalue == 0.05
     assert config.score.quality_weights == (0.30, 0.25, 0.20, 0.15, 0.10)
+    assert config.score.prior_volume_nodes == ((1.2, 50.0), (1.5, 75.0), (2.0, 100.0))
 
 
 def test_invalid_weights_are_rejected(tmp_path: Path) -> None:
