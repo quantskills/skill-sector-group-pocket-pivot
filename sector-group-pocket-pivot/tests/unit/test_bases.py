@@ -83,3 +83,54 @@ def test_evaluate_candidate_uses_only_rows_before_analysis_date() -> None:
     result = evaluate_candidate(panel, analysis_date, 40, load_config(DEFAULTS).base)
     assert result.end_date == panel["date"].iloc[-2]
     assert result.diagnostics["analysis_date"] == analysis_date
+
+
+def test_supplied_expected_dates_preserve_missing_positions() -> None:
+    panel = load_case("valid_40").drop(index=[5, 10, 15, 20, 25]).reset_index(drop=True)
+    expected_dates = pd.date_range("2026-02-01", periods=41, freq="D")
+    result = evaluate_candidate(
+        panel,
+        "2026-03-14",
+        40,
+        load_config(DEFAULTS).base,
+        expected_market_dates=expected_dates,
+    )
+    assert result.diagnostics["base_count"] == 40
+    assert result.diagnostics["ohlc_count"] == 35
+    assert result.diagnostics["return_count"] < result.diagnostics["base_count"]
+    assert "INSUFFICIENT_COVERAGE" in result.validity_reasons
+
+
+def test_missing_expected_date_is_not_compressed_into_a_return() -> None:
+    panel = load_case("valid_15").drop(index=3).reset_index(drop=True)
+    expected_dates = pd.date_range("2026-02-01", periods=15, freq="D")
+    result = evaluate_candidate(
+        panel,
+        "2026-02-16",
+        15,
+        load_config(DEFAULTS).base,
+        expected_market_dates=expected_dates,
+    )
+    assert result.diagnostics["front_dates"][-1] == pd.Timestamp("2026-02-07")
+    assert result.diagnostics["back_dates"][0] == pd.Timestamp("2026-02-09")
+    assert result.diagnostics["return_count"] == 12
+
+
+def test_without_expected_dates_uses_observed_dates_not_daily_calendar() -> None:
+    panel = load_case("valid_40").drop(index=10).reset_index(drop=True)
+    result = evaluate_candidate(panel, "2026-03-14", 41, load_config(DEFAULTS).base)
+    assert result.validity_reasons == ("INSUFFICIENT_COVERAGE",)
+    assert result.diagnostics["base_count"] == 40
+
+
+def test_invalid_40_day_candidate_falls_back_to_shorter_base() -> None:
+    full = load_case("valid_40")
+    panel = full.iloc[10:].reset_index(drop=True)
+    result = find_longest_base(
+        panel,
+        "2026-03-14",
+        load_config(DEFAULTS).base,
+        expected_market_dates=pd.date_range("2026-02-01", periods=41, freq="D"),
+    )
+    assert result.valid is True
+    assert result.length == 30

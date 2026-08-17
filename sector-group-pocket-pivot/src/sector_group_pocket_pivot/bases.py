@@ -39,10 +39,7 @@ def _market_dates(
         return dates[dates < analysis_date].drop_duplicates().sort_values()
     observed = pd.DatetimeIndex(pd.to_datetime(history["date"])).normalize()
     observed = observed[observed < analysis_date].drop_duplicates().sort_values()
-    if observed.empty:
-        return observed
-    # A caller that does not have a calendar still gets deterministic gap detection.
-    return pd.date_range(observed.min(), observed.max(), freq="D")
+    return observed
 
 
 def _empty_result(reasons: tuple[str, ...], diagnostics: dict[str, object]) -> BaseResult:
@@ -112,26 +109,24 @@ def evaluate_candidate(
 
     valid_rows = candidate.loc[valid_ohlc].copy()
     valid_close = valid_rows["adjusted_close"]
-    valid_previous = valid_close.shift(1)
-    valid_returns_series = valid_close.div(valid_previous).sub(1.0).dropna()
     valid_tr_series = true_range.loc[valid_ohlc].dropna()
-    intraday = valid_rows["adjusted_high"].sub(valid_rows["adjusted_low"]).div(valid_previous)
-    intraday = intraday.replace([np.inf, -np.inf], np.nan).dropna()
+    intraday = candidate["adjusted_high"].sub(candidate["adjusted_low"]).div(previous_close)
+    intraday = intraday.replace([np.inf, -np.inf], np.nan)
 
     half = window // 2
-    front = valid_rows.iloc[:half]
-    back = valid_rows.iloc[-half:] if half else valid_rows.iloc[0:0]
-    front_tr = valid_tr_series.iloc[:half]
-    back_tr = valid_tr_series.iloc[-half:] if half else valid_tr_series.iloc[0:0]
-    front_ret = valid_returns_series.iloc[:half]
-    back_ret = valid_returns_series.iloc[-half:] if half else valid_returns_series.iloc[0:0]
+    front = candidate.iloc[:half]
+    back = candidate.iloc[-half:] if half else candidate.iloc[0:0]
+    front_tr = true_range.iloc[:half]
+    back_tr = true_range.iloc[-half:] if half else true_range.iloc[0:0]
+    front_ret = returns.iloc[:half]
+    back_ret = returns.iloc[-half:] if half else returns.iloc[0:0]
     front_intraday = intraday.iloc[:half]
     back_intraday = intraday.iloc[-half:] if half else intraday.iloc[0:0]
 
     atr_ratio = _ratio(float(back_tr.mean()), float(front_tr.mean()))
     volatility_ratio = _ratio(_safe_std(back_ret), _safe_std(front_ret))
     intraday_ratio = _ratio(float(back_intraday.mean()), float(front_intraday.mean()))
-    latest = valid_close.iloc[-5:]
+    latest = close.iloc[-5:].dropna()
     latest_range = _ratio(float(latest.max() - latest.min()), float(latest.min())) if len(latest) else inf
     latest_range_ratio = _ratio(latest_range, base_range)
 
@@ -178,6 +173,8 @@ def evaluate_candidate(
         "base_count": base_count,
         "front_count": len(front),
         "back_count": len(back),
+        "front_dates": front.index.tolist(),
+        "back_dates": back.index.tolist(),
         "ohlc_count": ohlc_count,
         "return_count": return_count,
         "true_range_count": tr_count,

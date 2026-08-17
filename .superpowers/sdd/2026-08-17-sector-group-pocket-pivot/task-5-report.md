@@ -79,3 +79,50 @@ environment/dependency compatibility issue, not a reported base-module diagnosti
 - Candidate selection is stable because it uses the immutable configured window order.
 - Multi-day return checks preserve missing dates rather than compressing across gaps.
 - Existing 57-test suite remains green after the final formula and diagnostics review.
+
+## Fix round 1
+
+Review findings addressed on 2026-08-17:
+
+- Removed the naive daily-calendar fallback. When no expected dates are supplied
+  directly or through `history.attrs["expected_market_dates"]`, the evaluator now
+  uses the observed, normalized dates exactly as provided. This avoids treating
+  weekends or other non-market days as market history.
+- Kept caller-supplied expected dates as the authoritative positional calendar.
+  Reindexed gaps remain as missing rows, so OHLC, adjacent returns, true range,
+  and coverage gates see the missing positions instead of a compressed series.
+- Changed front/back contraction comparisons to slice the expected candidate
+  positions directly. For odd windows, `window // 2` rows are selected from each
+  end and the middle expected position is excluded; missing observations do not
+  shift the split.
+- Added positional front/back date diagnostics to make the alignment auditable.
+  Latest-five range and intraday/return comparisons also retain positional gaps.
+- Added regression tests for supplied-calendar reindexing, non-compressed missing
+  dates, observed-date fallback, invalid 40-day to shorter-base fallback, odd
+  middle exclusion, and the coverage/key-gate behavior.
+
+## Fix-round verification
+
+Commands were run from the nested Git repository:
+
+```text
+UV_CACHE_DIR=/tmp/pandaaiquant-task5-uv-cache uv run pytest \
+  sector-group-pocket-pivot/tests/unit/test_bases.py -q
+12 passed in 1.78s
+
+UV_CACHE_DIR=/tmp/pandaaiquant-task5-uv-cache uv run pytest -q
+61 passed in 2.08s
+
+UV_CACHE_DIR=/tmp/pandaaiquant-task5-uv-cache uv run ruff check \
+  sector-group-pocket-pivot/src/sector_group_pocket_pivot/bases.py \
+  sector-group-pocket-pivot/src/sector_group_pocket_pivot/models.py \
+  sector-group-pocket-pivot/tests/unit/test_bases.py
+All checks passed!
+
+git diff --check
+clean
+```
+
+The first attempted `uv run` without an isolated cache was blocked by sandbox
+permissions on `/Users/dmiwu/.cache/uv`; rerunning with the task-local
+`UV_CACHE_DIR` completed successfully.
