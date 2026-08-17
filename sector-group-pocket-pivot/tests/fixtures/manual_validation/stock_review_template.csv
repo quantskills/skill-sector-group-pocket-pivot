@@ -1,1 +1,1 @@
-analysis_date,symbol,industry_code,reference_label,manual_label,reviewer,reviewed_at,notes
+analysis_date,symbol,industry_code,calculated,manual,reviewed,matches,notes,rule_version,data_date

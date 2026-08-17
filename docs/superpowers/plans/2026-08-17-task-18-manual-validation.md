@@ -17,7 +17,7 @@
 - Create: `sector-group-pocket-pivot/src/sector_group_pocket_pivot/manual_validation.py`
 
 - [x] Test deterministic 20-day/20-stock sampling and 30 industry-date sampling.
-- [x] Test agreement rates and `UNVERIFIED`/`PASS`/`FAIL` status boundaries.
+- [x] Test agreement rates and `NOT_RUN`/`INCOMPLETE`/`FAIL`/`PASS` status boundaries.
 - [x] Run the focused tests and observe the expected missing-module failure.
 
 ### Task 2: Implement the pure validation API

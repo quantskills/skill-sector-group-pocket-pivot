@@ -12,7 +12,8 @@ import pandas as pd
 
 
 class AgreementStatus(str, Enum):
-    UNVERIFIED = "UNVERIFIED"
+    NOT_RUN = "NOT_RUN"
+    INCOMPLETE = "INCOMPLETE"
     PASS = "PASS"
     FAIL = "FAIL"
 
@@ -44,6 +45,13 @@ def _require_columns(frame: pd.DataFrame, columns: tuple[str, ...]) -> None:
     missing = [column for column in columns if column not in frame.columns]
     if missing:
         raise ValueError("sample data missing: " + ", ".join(missing))
+
+
+def _truthy(values: pd.Series) -> pd.Series:
+    """Interpret boolean CSV values without treating the string FALSE as true."""
+    if pd.api.types.is_bool_dtype(values):
+        return values.fillna(False)
+    return values.fillna("").astype(str).str.strip().str.lower().isin({"1", "true", "yes", "y"})
 
 
 def sample_stock_days(
@@ -97,12 +105,15 @@ def sample_industry_dates(
 def calculate_status(
     agreement_rate: float | None,
     *,
-    compared: int,
+    reviewed_count: int,
+    minimum_reviewed: int,
     threshold: float = 0.95,
 ) -> AgreementStatus:
-    """Classify review status without treating absent review as agreement."""
-    if compared == 0 or agreement_rate is None:
-        return AgreementStatus.UNVERIFIED
+    """Classify review status, requiring the complete minimum sample first."""
+    if minimum_reviewed < 1:
+        raise ValueError("minimum_reviewed must be positive")
+    if reviewed_count < minimum_reviewed or agreement_rate is None:
+        return AgreementStatus.INCOMPLETE
     if not 0 <= agreement_rate <= 1:
         raise ValueError("agreement_rate must be between zero and one")
     if not 0 < threshold <= 1:
@@ -113,27 +124,28 @@ def calculate_status(
 def calculate_agreement(
     reviewed: pd.DataFrame,
     *,
-    reference_column: str = "reference_label",
-    manual_column: str = "manual_label",
+    reviewed_column: str = "reviewed",
+    matches_column: str = "matches",
+    minimum_reviewed: int,
     threshold: float = 0.95,
 ) -> AgreementResult:
-    """Calculate exact label agreement for nonblank reviewer rows."""
-    _require_columns(reviewed, (reference_column, manual_column))
-    comparable = reviewed[[reference_column, manual_column]].dropna()
-    comparable = comparable.loc[
-        comparable[manual_column].astype(str).str.strip().ne("")
-        & comparable[reference_column].astype(str).str.strip().ne("")
-    ]
+    """Calculate agreement from reviewed rows and their matches only."""
+    _require_columns(reviewed, (reviewed_column, matches_column))
+    reviewed_mask = _truthy(reviewed[reviewed_column])
+    comparable = reviewed.loc[reviewed_mask, matches_column]
     compared = len(comparable)
-    agreements = int(
-        (comparable[reference_column].astype(str) == comparable[manual_column].astype(str)).sum()
-    )
+    agreements = int(_truthy(comparable).sum())
     rate = agreements / compared if compared else None
     return AgreementResult(
         compared=compared,
         agreements=agreements,
         agreement_rate=rate,
-        status=calculate_status(rate, compared=compared, threshold=threshold),
+        status=calculate_status(
+            rate,
+            reviewed_count=compared,
+            minimum_reviewed=minimum_reviewed,
+            threshold=threshold,
+        ),
         threshold=threshold,
     )
 

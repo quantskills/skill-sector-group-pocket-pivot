@@ -61,36 +61,73 @@ def test_sampling_reports_insufficient_coverage() -> None:
 def test_agreement_and_status_are_explicit_for_unreviewed_samples() -> None:
     sample = pd.DataFrame(
         {
-            "analysis_date": ["20260101", "20260101", "20260102"],
-            "symbol": ["A", "B", "C"],
-            "reference_label": ["signal", "no_signal", "signal"],
-            "manual_label": [None, None, None],
+            "calculated": ["signal", "no_signal", "signal"],
+            "manual": [None, None, None],
+            "reviewed": [False, False, False],
+            "matches": [None, None, None],
         }
     )
 
-    result = calculate_agreement(sample)
+    result = calculate_agreement(sample, minimum_reviewed=400)
 
     assert result.compared == 0
     assert result.agreement_rate is None
-    assert result.status is AgreementStatus.UNVERIFIED
-    assert calculate_status(None, compared=0) is AgreementStatus.UNVERIFIED
+    assert result.status is AgreementStatus.INCOMPLETE
+    assert calculate_status(None, reviewed_count=0, minimum_reviewed=400) is AgreementStatus.INCOMPLETE
+
+
+def test_agreement_rate_uses_only_reviewed_rows_and_matches() -> None:
+    sample = pd.DataFrame(
+        {
+            "calculated": ["signal", "signal", "no_signal", "no_signal"],
+            "manual": ["signal", "no_signal", "no_signal", "signal"],
+            "reviewed": ["TRUE", "TRUE", "FALSE", "FALSE"],
+            "matches": ["TRUE", "FALSE", None, None],
+        }
+    )
+
+    result = calculate_agreement(sample, minimum_reviewed=2)
+
+    assert result.compared == 2
+    assert result.agreements == 1
+    assert result.agreement_rate == pytest.approx(0.5)
+    assert result.status is AgreementStatus.FAIL
+
+
+def test_pass_requires_complete_stock_or_industry_minimum() -> None:
+    sample = pd.DataFrame(
+        {
+            "calculated": ["signal"] * 400,
+            "manual": ["signal"] * 400,
+            "reviewed": [True] * 400,
+            "matches": [True] * 400,
+        }
+    )
+
+    stock_result = calculate_agreement(sample, minimum_reviewed=400)
+    industry_result = calculate_agreement(sample.iloc[:29], minimum_reviewed=30)
+
+    assert stock_result.status is AgreementStatus.PASS
+    assert industry_result.status is AgreementStatus.INCOMPLETE
 
 
 def test_agreement_status_uses_a_95_percent_threshold() -> None:
     sample = pd.DataFrame(
         {
-            "reference_label": ["signal"] * 19 + ["no_signal"],
-            "manual_label": ["signal"] * 19 + ["signal"],
+            "calculated": ["signal"] * 19 + ["no_signal"],
+            "manual": ["signal"] * 19 + ["signal"],
+            "reviewed": [True] * 20,
+            "matches": [True] * 19 + [False],
         }
     )
 
-    result = calculate_agreement(sample)
+    result = calculate_agreement(sample, minimum_reviewed=20)
 
     assert result.compared == 20
     assert result.agreements == 19
     assert result.agreement_rate == pytest.approx(0.95)
     assert result.status is AgreementStatus.PASS
-    assert calculate_status(0.949, compared=20) is AgreementStatus.FAIL
+    assert calculate_status(0.949, reviewed_count=20, minimum_reviewed=20) is AgreementStatus.FAIL
 
 
 def test_sample_spec_declares_required_coverage() -> None:
@@ -110,8 +147,14 @@ def test_sample_validation_script_writes_templates_and_honest_status(tmp_path: P
     status = json.loads((tmp_path / "status.json").read_text(encoding="utf-8"))
     assert status["stock_rows"] == 400
     assert status["industry_date_rows"] == 60
-    assert status["online_status"] == "UNVERIFIED_NOT_RUN"
-    assert status["agreement_status"] == "UNVERIFIED"
+    assert status["online_status"] == "NOT_RUN"
+    assert status["agreement_status"] == "NOT_RUN"
     assert (tmp_path / "stock_review_template.csv").is_file()
     assert (tmp_path / "industry_review_template.csv").is_file()
-    assert "not run" in (tmp_path / "ANALYSIS_REPORT.md").read_text(encoding="utf-8")
+    stock_header = (tmp_path / "stock_review_template.csv").read_text(encoding="utf-8").splitlines()[0]
+    for field in ("calculated", "manual", "reviewed", "matches", "notes", "rule_version", "data_date"):
+        assert field in stock_header.split(",")
+    assert status["rule_version"] == "v1.0.0"
+    assert status["data_version"] == "panda-data-v1"
+    assert status["industry_distinct_count"] == 3
+    assert "NOT_RUN" in (tmp_path / "ANALYSIS_REPORT.md").read_text(encoding="utf-8")

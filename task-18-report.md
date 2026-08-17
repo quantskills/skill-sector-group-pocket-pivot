@@ -7,7 +7,7 @@ status handling for the sector-group Pocket Pivot Skill.
 
 - `manual_validation.py` provides deterministic seeded stock-day and
   industry-date sampling, fixture expansion, exact nonblank-label agreement,
-  and `UNVERIFIED`/`PASS`/`FAIL` statuses.
+  and the original `NOT_RUN`/`PASS`/`FAIL` status flow, later corrected below.
 - `sample_validation.py` writes stock and industry samples, blank reviewer
   templates, `status.json`, and `ANALYSIS_REPORT.md` without network access.
 - The declared fixture specification covers 20 trading days × 20 stocks/day
@@ -32,8 +32,7 @@ GREEN:
 ```
 
 The focused test also exercises CLI materialization and verifies 400 stock-day
-rows, 60 industry-date rows, `UNVERIFIED` agreement, and
-`UNVERIFIED_NOT_RUN` online status.
+rows, 60 industry-date rows, and the original unreviewed status behavior.
 
 ## Verification
 
@@ -50,3 +49,22 @@ no online credentials or network validation were used. The requested
 `task-18-brief.md` was not present in the repository or Git history, so the
 implementation follows the repository design requirement and the requested
 deliverables without inventing additional brief-specific requirements.
+
+## Round 1 fix
+
+Corrected the manual-validation contract to use only `NOT_RUN`, `INCOMPLETE`,
+`FAIL`, and `PASS`. Agreement now uses `sum(matches) / sum(reviewed)` over
+reviewed rows only. `PASS` is gated on complete review of all 400 stock rows
+and 30 industry-date combinations; a supplied partial review is
+`INCOMPLETE`, and no review file is `NOT_RUN`.
+
+Both reviewer templates now include `calculated`, `manual`, `reviewed`,
+`matches`, `notes`, `rule_version`, and `data_date`. Status and report
+artifacts include rule/data provenance and coverage. The fixture supports 60
+industry-date combinations across 3 distinct industries; because it contains
+only 20 stocks per day, 3 is documented as the exact fixture-supported
+industry minimum rather than claiming 30 distinct industries.
+
+Focused regression coverage: `9 passed` for the manual-validation unit tests,
+including incomplete gating, reviewed-only agreement, string CSV booleans, and
+template/provenance output.
