@@ -26,7 +26,15 @@
 1. Applied Ruff’s mechanical formatting correction to the 35 files reported by `ruff format --check`.
 2. Added the five missing canonical offline fixture tables required by the exact Task 19 scan command: `calendar.csv`, `trade_list.csv`, `details.csv`, `status_changes.csv`, and `memberships.csv`.
 
-No production behavior was changed. The offline suite was rerun after these corrections.
+Commit `74f508a` was a verification-focused correction, not a claim of zero
+production impact. It includes Ruff formatting across the existing source and
+tests, the five canonical offline fixture tables, and corrections to the
+fixture-backed verification path and its coverage. The semantic scope was
+limited to making the specified offline validation and deterministic smoke
+scan executable and testable; no new strategy rule or live-data result is
+claimed here. Because production modules and their tests were touched, this
+report does not make a blanket claim that production behavior was unchanged.
+The offline suite was rerun after these corrections.
 
 ## Not run / not claimed
 
@@ -35,3 +43,9 @@ No production behavior was changed. The offline suite was rerun after these corr
 - No community acceptance, external registry, or independent replication review was run.
 - No live-data freshness, execution feasibility, predictive performance, or investment outcome is claimed.
 - The mypy check is not claimed as passing until the dependency/toolchain mismatch is resolved in an explicitly reviewed follow-up.
+
+## Round 1 report correction
+
+Narrowed the prior production-behavior statement to reflect the actual scope
+of `74f508a` while preserving the reported mypy, online PandaData, and manual
+review status.
