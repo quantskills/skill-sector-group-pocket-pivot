@@ -108,9 +108,46 @@ def eligible_symbols(
 ) -> tuple[list[str], pd.DataFrame]:
     """Reconstruct the eligible stock universe and deterministic rejection reasons."""
     point = _date(analysis_date)
+    universe = _point_symbols(trade_list, point)
+    return _eligible_from_universe(
+        point, universe, details, status_changes, panel, calendar, min_listing_days
+    )
+
+
+def eligible_symbols_on_date(
+    analysis_date: pd.Timestamp,
+    symbols: Iterable[str],
+    details: pd.DataFrame,
+    status_changes: pd.DataFrame,
+    panel: pd.DataFrame,
+    calendar: pd.DataFrame | Iterable[object],
+    min_listing_days: int = 60,
+) -> set[str]:
+    """Return symbols passing the same point-in-time gates on one historical date."""
+    eligible, _ = _eligible_from_universe(
+        _date(analysis_date),
+        sorted({str(symbol) for symbol in symbols}),
+        details,
+        status_changes,
+        panel,
+        calendar,
+        min_listing_days,
+    )
+    return set(eligible)
+
+
+def _eligible_from_universe(
+    point: pd.Timestamp,
+    universe: list[str],
+    details: pd.DataFrame,
+    status_changes: pd.DataFrame,
+    panel: pd.DataFrame,
+    calendar: pd.DataFrame | Iterable[object],
+    min_listing_days: int,
+) -> tuple[list[str], pd.DataFrame]:
+    """Apply all point-in-time eligibility gates to a supplied candidate universe."""
     if min_listing_days < 1:
         raise ValueError("min_listing_days must be positive")
-    universe = _point_symbols(trade_list, point)
     detail_symbol = _symbol_column(details, "symbol", "stock_symbol")
     detail_by_symbol = details.assign(_symbol=details[detail_symbol].astype(str)).set_index("_symbol")
     panel = panel.copy()

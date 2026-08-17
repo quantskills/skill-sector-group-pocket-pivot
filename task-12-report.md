@@ -27,6 +27,19 @@ git diff --check: passed
 
 The one skipped test is the existing opt-in PandaData online smoke test.
 
+## Task 12 fix round 2
+
+Fixed historical three-day diffusion eligibility by exposing `eligible_symbols_on_date()`, which reuses the same point-in-time listing-age, risk-status, history, liquidity, suspension, and two-sided-bar gates as current-date eligibility. The pipeline now derives each historical `eligible_sets` entry through that helper instead of checking only for bar existence. Added risk-status counterexamples at both eligibility-unit and pipeline-integration levels.
+
+Verification:
+
+```text
+Focused eligibility/sector/pipeline tests: 23 passed
+Full test suite: 151 passed, 1 skipped
+Ruff: All checks passed
+git diff --check: passed
+```
+
 ## Task 12 fix round 1
 
 Closed the remaining Task 12 pipeline and reporting gaps:

@@ -10,7 +10,7 @@ import pandas as pd
 
 from .bases import find_longest_base
 from .config import RuleConfig
-from .eligibility import active_l2_memberships, eligible_symbols
+from .eligibility import active_l2_memberships, eligible_symbols, eligible_symbols_on_date
 from .indicators import add_indicators
 from .models import PivotContext, PivotResult, SectorResult, SignalType
 from .normalization import align_bars, corporate_action_mismatch_symbols, normalize_daily
@@ -232,7 +232,9 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
     while len(signal_sets) < 3:
         signal_sets.insert(0, set())
     eligible_sets = [
-        {symbol for symbol in eligible if not panel.loc[panel["symbol"].eq(symbol) & panel["date"].eq(date)].empty}
+        eligible_symbols_on_date(
+            pd.Timestamp(date), eligible, details, statuses, panel, calendar
+        )
         for date in signal_dates
     ]
     while len(eligible_sets) < 3:

@@ -133,6 +133,22 @@ def test_fixture_pipeline_derives_three_day_diffusion_and_leader_proxy() -> None
     assert sector.liquidity_leader_proxy is False
 
 
+def test_three_day_diffusion_excludes_signal_day_failing_risk_gate() -> None:
+    class HistoricalRiskStatusGateway(OfflineGateway):
+        def scan_inputs(self, analysis_date: str) -> dict[str, pd.DataFrame]:
+            values = super().scan_inputs(analysis_date)
+            dates = pd.bdate_range("2026-01-01", analysis_date)
+            values["status_changes"] = pd.DataFrame([
+                {"symbol": "S00", "change_date": dates[-3], "type": "ADD", "description": "ST"},
+                {"symbol": "S00", "change_date": dates[-2], "type": "REMOVE", "description": "解除ST"},
+            ])
+            return values
+
+    result = run_scan("20260812", gateway=HistoricalRiskStatusGateway(), config=DEFAULTS)
+    sector = next(item for item in result.sectors if item.sector_code == "801730")
+    assert sector.three_day_sector_unique == 3
+
+
 def test_fixture_pipeline_reports_corporate_action_mismatch() -> None:
     class MismatchGateway(OfflineGateway):
         def scan_inputs(self, analysis_date: str) -> dict[str, pd.DataFrame]:

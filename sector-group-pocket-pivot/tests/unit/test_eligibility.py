@@ -1,6 +1,10 @@
 import pandas as pd
 import pytest
-from sector_group_pocket_pivot.eligibility import active_l2_memberships, eligible_symbols
+from sector_group_pocket_pivot.eligibility import (
+    active_l2_memberships,
+    eligible_symbols,
+    eligible_symbols_on_date,
+)
 from sector_group_pocket_pivot.errors import DataContractError
 
 
@@ -168,3 +172,20 @@ def test_price_history_excludes_bars_before_listing_date() -> None:
     )
     assert eligible == []
     assert rejected.to_dict("records") == [{"symbol": "A", "reason_code": "INSUFFICIENT_PRICE_HISTORY"}]
+
+
+def test_historical_eligibility_reuses_risk_gate() -> None:
+    point, _, details, _, panel, calendar = _simple_eligibility_inputs(
+        analysis_date="2026-01-03",
+        panel_dates=("2026-01-01", "2026-01-02", "2026-01-03"),
+    )
+    changes = pd.DataFrame([
+        {"symbol": "A", "change_date": "2026-01-02", "type": "ADD", "description": "ST"},
+        {"symbol": "A", "change_date": "2026-01-03", "type": "REMOVE", "description": "解除ST"},
+    ])
+    assert eligible_symbols_on_date(
+        pd.Timestamp("2026-01-02"), ["A"], details, changes, panel, calendar, min_listing_days=2,
+    ) == set()
+    assert eligible_symbols_on_date(
+        point, ["A"], details, changes, panel, calendar, min_listing_days=2,
+    ) == {"A"}
