@@ -88,3 +88,22 @@ lines; these did not affect the validation exit status or checks.
 
 The implementation commit is recorded in git history with subject
 `docs: add community Skill contracts`.
+
+## Round 1 correction
+
+The initial Task 16 report overstated the metadata coverage: the root Skill and
+manifest did not yet identify the maintainer, upstream organization, or rule
+source/adaptation. This round adds those declarations while keeping the
+repository identity honest:
+
+- upstream/recommended organization: QuantSkills;
+- recommended repository: `skill-sector-group-pocket-pivot`;
+- current local repository: `skill-sector_group_pocket_pivot`;
+- maintainer: community-maintained by this repository;
+- methodology attribution: Pocket Pivot methodology background associated
+  with Gil Morales and Chris Kacher, independently adapted for this A-share
+  workflow.
+
+The attribution is explicitly limited to methodology background and adaptation;
+it does not claim review, sponsorship, endorsement, certification, or an
+official relationship with the cited authors or QuantSkills.

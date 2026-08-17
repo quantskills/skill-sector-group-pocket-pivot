@@ -9,7 +9,16 @@ runtime:
   hermes: HERMES.md
   openclaw: OPENCLAW.md
 metadata:
+  organization: QuantSkills
+  organization_url: https://github.com/quantskills
+  upstream_organization: QuantSkills
+  upstream_organization_url: https://github.com/quantskills
   repository: skill-sector-group-pocket-pivot
+  repository_url: https://github.com/quantskills/skill-sector-group-pocket-pivot
+  recommended_repository: skill-sector-group-pocket-pivot
+  recommended_repository_url: https://github.com/quantskills/skill-sector-group-pocket-pivot
+  maintainer: Community-maintained by this repository
+  project_type: skill
   community_status: community research tooling; not officially endorsed
   language: [zh-CN, en]
   data_boundary: PandaData gateway or declared offline fixtures only
@@ -22,6 +31,16 @@ aggregating them into Shenwan Level-2 sector-group states. It supports
 deterministic offline scans and replays from declared fixtures, plus an explicit
 online validation path through the PandaData gateway when credentials and
 permission are available.
+
+## Methodology background and adaptation
+
+The stock-level Pocket Pivot rule is informed by the publicly described
+methodology associated with Gil Morales and Chris Kacher. This repository is an
+independent adaptation for A-share research, including Shenwan Level-2
+sector-group aggregation, point-in-time data handling, and deterministic
+offline validation. The attribution identifies methodology background only;
+it does not imply review, sponsorship, endorsement, certification, or any
+official relationship with either author.
 
 ## Runtime entry
 
