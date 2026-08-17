@@ -24,6 +24,23 @@ git diff --check: passed
 
 The online smoke test was not run against the real service because it is opt-in and the required authorization/credentials were not enabled.
 
+## Task 11 fix round 2
+
+Addressed the remaining exception-context leak in the PandaData gateway:
+
+- SDK initialization failures now construct and raise the sanitized `GatewayError` after leaving the active exception handler, so the credential-bearing original exception is not retained in `__context__`.
+- Extended the initialization failure test to require both `__cause__` and `__context__` to be absent, while exercising an original exception message containing the password.
+
+Verification:
+
+```text
+Gateway unit tests: 9 passed
+Full test suite: 141 passed, 1 skipped
+Ruff: All checks passed
+Mypy data_gateway.py: Success: no issues found in 1 source file
+git diff --check: passed
+```
+
 ## Task 11 fix round 1
 
 Addressed review findings in the PandaData gateway:

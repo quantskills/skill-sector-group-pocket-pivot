@@ -74,7 +74,7 @@ def test_sdk_is_loaded_lazily(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_sdk_initialization_error_has_no_chained_credential_exception(monkeypatch: pytest.MonkeyPatch) -> None:
     class BrokenSDK:
         def init_token(self, **kwargs: str) -> None:
-            raise RuntimeError(f"login failed for {kwargs['password']}")
+            raise RuntimeError(f"login failed for credential {kwargs['password']}")
 
     monkeypatch.setattr("sector_group_pocket_pivot.data_gateway._load_sdk", lambda: BrokenSDK())
     with pytest.raises(GatewayError) as error:
@@ -82,7 +82,7 @@ def test_sdk_initialization_error_has_no_chained_credential_exception(monkeypatc
             {"PANDA_DATA_USERNAME": "user", "PANDA_DATA_PASSWORD": "secret"}
         )
     assert error.value.__cause__ is None
-    assert error.value.__context__ is not None
+    assert error.value.__context__ is None
     assert "secret" not in str(error.value)
 
 

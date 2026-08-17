@@ -37,6 +37,11 @@ def _symbols(symbols: Sequence[str] | str) -> str:
     return ",".join(str(symbol) for symbol in symbols)
 
 
+def _gateway_error(message: str) -> GatewayError:
+    """Construct a sanitized error outside any active exception context."""
+    return GatewayError(message)
+
+
 class PandaDataGateway:
     """Credential-safe, retry-bounded access to PandaData interfaces.
 
@@ -72,8 +77,10 @@ class PandaDataGateway:
         try:
             sdk = _authenticated_sdk(_load_sdk(), username, password)
         except Exception:  # noqa: BLE001 - initialization failures must be sanitized.
-            raise GatewayError("PandaData SDK initialization failed") from None
-        return cls(sdk, username, password, max_retries=max_retries)
+            sdk = None
+        else:
+            return cls(sdk, username, password, max_retries=max_retries)
+        raise _gateway_error("PandaData SDK initialization failed") from None
 
     def _request(self, interface: str, date_range: str, **kwargs: object) -> Any:
         method = getattr(self._sdk, interface, None)
