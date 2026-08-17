@@ -103,6 +103,10 @@ class QualityComponents:
     total: float
     grade: str
 
+    @property
+    def display_total(self) -> float:
+        return round(self.total, 2)
+
 
 @dataclass(frozen=True)
 class PivotResult:
