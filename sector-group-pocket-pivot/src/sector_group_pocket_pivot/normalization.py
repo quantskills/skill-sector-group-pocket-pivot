@@ -73,7 +73,7 @@ def normalize_daily(frame: pd.DataFrame, *, adjusted: bool) -> pd.DataFrame:
 
     numeric_columns = _RAW_COLUMNS if not adjusted else _ADJUSTED_COLUMNS
     for column in numeric_columns:
-        result[column] = pd.to_numeric(result[column], errors="coerce")
+        result[column] = pd.to_numeric(result[column], errors="coerce").astype(float)
     if result.loc[:, numeric_columns].isna().any().any():
         raise DataContractError("numeric daily-bar fields must be finite and non-null")
     if not np.isfinite(result.loc[:, numeric_columns].to_numpy(dtype=float)).all():
@@ -93,20 +93,19 @@ def normalize_daily(frame: pd.DataFrame, *, adjusted: bool) -> pd.DataFrame:
     return result.sort_values(list(_KEY_COLUMNS), kind="mergesort").reset_index(drop=True)
 
 
-def _materially_different(left: pd.Series, right: pd.Series) -> np.ndarray:
-    return cast(
-        np.ndarray,
-        ~np.isclose(
-        left.to_numpy(dtype=float),
-        right.to_numpy(dtype=float),
-        atol=_PRICE_ABS_TOLERANCE,
-        rtol=_PRICE_REL_TOLERANCE,
-        ),
-    )
+def align_bars(
+    raw: pd.DataFrame,
+    adjusted: pd.DataFrame,
+    *,
+    factor_tolerance: float = _FACTOR_TOLERANCE,
+    price_abs_tolerance: float = _PRICE_ABS_TOLERANCE,
+    price_rel_tolerance: float = _PRICE_REL_TOLERANCE,
+) -> pd.DataFrame:
+    """Join raw liquidity and adjusted prices without mixing their fields.
 
-
-def align_bars(raw: pd.DataFrame, adjusted: pd.DataFrame) -> pd.DataFrame:
-    """Join raw liquidity and forward-adjusted prices without mixing their fields."""
+    Defaults mirror ``config/defaults.yml``; keyword tolerances allow callers with a
+    loaded RuleConfig to inject the versioned values without changing this contract.
+    """
     raw_required = _required_columns(False)
     adjusted_required = _required_columns(True)
     if any(column not in raw.columns for column in raw_required):
@@ -114,14 +113,17 @@ def align_bars(raw: pd.DataFrame, adjusted: pd.DataFrame) -> pd.DataFrame:
     if any(column not in adjusted.columns for column in adjusted_required):
         raise DataContractError("adjusted bars are not normalized")
 
-    merged = raw.merge(
-        adjusted,
-        on=list(_KEY_COLUMNS),
-        how="outer",
-        indicator=True,
-        validate="one_to_one",
-        suffixes=("_raw", "_adjusted"),
-    )
+    try:
+        merged = raw.merge(
+            adjusted,
+            on=list(_KEY_COLUMNS),
+            how="outer",
+            indicator=True,
+            validate="one_to_one",
+            suffixes=("_raw", "_adjusted"),
+        )
+    except pd.errors.MergeError as exc:
+        raise DataContractError("duplicate symbol/date key; bars must align one-to-one") from exc
     if (merged["_merge"] != "both").any():
         raise DataContractError("bars must align one-to-one on symbol/date")
     merged = merged.drop(columns=["_merge"])
@@ -134,13 +136,13 @@ def align_bars(raw: pd.DataFrame, adjusted: pd.DataFrame) -> pd.DataFrame:
     )
     close_factor = factors["close"]
     relative_deviation = factors.sub(close_factor, axis=0).abs().div(close_factor.abs(), axis=0)
-    if (relative_deviation.max(axis=1) > _FACTOR_TOLERANCE).any():
+    if (relative_deviation.max(axis=1) > factor_tolerance).any():
         raise DataContractError("CORPORATE_ACTION_MISMATCH")
 
     raw_high = merged[[f"{column}_raw" for column in ("open", "high", "low", "close")]].max(axis=1)
     raw_low = merged[[f"{column}_raw" for column in ("open", "high", "low", "close")]].min(axis=1)
-    high_tolerance = _PRICE_ABS_TOLERANCE + _PRICE_REL_TOLERANCE * raw_high.abs()
-    low_tolerance = _PRICE_ABS_TOLERANCE + _PRICE_REL_TOLERANCE * raw_low.abs()
+    high_tolerance = price_abs_tolerance + price_rel_tolerance * raw_high.abs()
+    low_tolerance = price_abs_tolerance + price_rel_tolerance * raw_low.abs()
     if (merged["limit_up"] < raw_high - high_tolerance).any() or (
         merged["limit_down"] > raw_low + low_tolerance
     ).any():
@@ -149,7 +151,8 @@ def align_bars(raw: pd.DataFrame, adjusted: pd.DataFrame) -> pd.DataFrame:
     output = merged.loc[:, [*_KEY_COLUMNS]].copy()
     for column in _PRICE_COLUMNS:
         output[f"adjusted_{column}"] = merged[f"{column}_adjusted"]
+        output[f"adjustment_factor_{column}"] = factors[column]
     for column in ("volume", "amount", "trade_status", "limit_up", "limit_down", "pre_close"):
         output[f"raw_{column}"] = merged[column]
-    output["adjustment_factor"] = close_factor
+    output["adjustment_factor"] = factors["close"]
     return output.sort_values(list(_KEY_COLUMNS), kind="mergesort").reset_index(drop=True)

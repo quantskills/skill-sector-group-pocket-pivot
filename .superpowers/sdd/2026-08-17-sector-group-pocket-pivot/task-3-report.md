@@ -81,3 +81,46 @@ Results: `All checks passed!`; `Success: no issues found in 1 source file`; no w
 
 - The user-specified source path `.superpowers/sdd/2026-08-17-sector-group-pocket-pivot/task-3-brief.md` was not present in this nested repository. The approved Task 3 contract was available in `docs/superpowers/plans/2026-08-17-sector-group-pocket-pivot.md` and the design specification, and implementation follows those requirements.
 - The repository declares Python 3.10, while the available environment runs Python 3.12. The normal mypy invocation hit an upstream NumPy stub syntax diagnostic under that mismatch; the implementation itself passed mypy with the explicit environment-compatible `--python-version 3.12` setting. Runtime tests, Ruff, and whitespace checks passed.
+
+## Review fix round 1/5
+
+### Findings addressed
+
+1. `normalize_daily()` now explicitly converts every numeric field with `pd.to_numeric(...).astype(float)`. Tests assert float dtypes for raw normalized fields and aligned adjusted/raw numeric fields.
+2. `align_bars()` catches pandas `MergeError` from `validate="one_to_one"` and raises `DataContractError` with the duplicate/alignment contract message. A regression test passes a duplicate-key frame directly to alignment.
+3. Alignment now emits positive `adjustment_factor_open`, `adjustment_factor_high`, `adjustment_factor_low`, and `adjustment_factor_close` columns, while retaining `adjustment_factor` as the close-factor alias. Tests assert expected positive factors for the fixtures.
+4. Removed the unused `_materially_different` helper. Alignment tolerances are optional keyword arguments with defaults matching `config/defaults.yml`, allowing versioned values to be injected by callers without breaking the existing two-argument call.
+
+### Verification
+
+Focused normalization tests:
+
+```text
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run pytest sector-group-pocket-pivot/tests/unit/test_normalization.py -v
+```
+
+Result: `8 passed in 2.03s`.
+
+Full suite and static checks:
+
+```text
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run pytest sector-group-pocket-pivot/tests -q
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run ruff check sector-group-pocket-pivot/src/sector_group_pocket_pivot/normalization.py sector-group-pocket-pivot/tests/unit/test_normalization.py
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run mypy --python-version 3.12 sector-group-pocket-pivot/src/sector_group_pocket_pivot/normalization.py
+git diff --check
+```
+
+Results: `44 passed in 2.12s`; `All checks passed!`; `Success: no issues found in 1 source file`; no whitespace errors.
+
+### Files changed in this round
+
+- `sector-group-pocket-pivot/src/sector_group_pocket_pivot/normalization.py`
+- `sector-group-pocket-pivot/tests/unit/test_normalization.py`
+- This report
+
+### Self-review
+
+- Confirmed all normalized numeric columns are float dtype, including integer-valued `trade_status`.
+- Confirmed duplicate merge validation is converted without leaking pandas implementation exceptions.
+- Confirmed all four factors are calculated from raw/adjusted same-day OHLC and are positive for valid input.
+- Confirmed existing two-argument `align_bars(raw, adjusted)` callers remain valid and callers may supply versioned tolerances explicitly.
