@@ -173,6 +173,10 @@ def _event_study(args: argparse.Namespace) -> int:
 
 
 def _validate(args: argparse.Namespace) -> int:
+    if args.offline and args.output is None:
+        from .validation import main as validate_offline
+
+        return validate_offline()
     if not args.offline and not args.online:
         raise ValueError("choose --offline or --online")
     if args.output is not None:
