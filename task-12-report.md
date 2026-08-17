@@ -26,3 +26,22 @@ git diff --check: passed
 ```
 
 The one skipped test is the existing opt-in PandaData online smoke test.
+
+## Task 12 fix round 1
+
+Closed the remaining Task 12 pipeline and reporting gaps:
+
+- The fixture pipeline now evaluates the three latest trading dates, derives signal-date eligibility, populates sector/outside three-day signal sets and quality members, and computes the `liquidity_leader_proxy` from prior-20-day mean amount ranks. `THREE_DAY_DIFFUSION` is now reachable through the fixture path.
+- Corporate-action mismatches are identified by symbol before alignment, excluded from the decision panel, retained as `CORPORATE_ACTION_MISMATCH` rejection records, and counted in `quality_metrics`.
+- Reporting finite-value validation now accepts `numbers.Real` subclasses, including NumPy numeric scalars, and applies `math.isfinite` consistently.
+- Added regressions for fixture three-day diffusion, mismatch capture/reporting, and NumPy nonfinite reporting values.
+
+Verification:
+
+```text
+Focused Task 12 tests: 8 passed
+Full test suite: 149 passed, 1 skipped
+Ruff: All checks passed
+Mypy (pipeline/reporting, Python 3.12): Success: no issues found in 2 source files
+git diff --check: passed
+```

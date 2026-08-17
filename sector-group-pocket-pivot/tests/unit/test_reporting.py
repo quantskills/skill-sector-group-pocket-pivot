@@ -5,6 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import jsonschema
+import numpy as np
 import pytest
 from sector_group_pocket_pivot.models import SectorResult, SectorState
 from sector_group_pocket_pivot.pipeline import ScanResult
@@ -45,5 +46,12 @@ def test_markdown_is_constrained_and_contains_disclaimer() -> None:
 def test_summary_rejects_nonfinite_sector_numbers() -> None:
     result = _result()
     sector = replace(result.sectors[0], coverage=float("nan"))
+    with pytest.raises(ValueError, match="finite"):
+        build_sector_summary(replace(result, sectors=(sector,)))
+
+
+def test_summary_rejects_nonfinite_numpy_real_numbers() -> None:
+    result = _result()
+    sector = replace(result.sectors[0], coverage=np.float64(np.nan))
     with pytest.raises(ValueError, match="finite"):
         build_sector_summary(replace(result, sectors=(sector,)))

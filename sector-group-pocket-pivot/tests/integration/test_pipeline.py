@@ -97,3 +97,53 @@ def test_insufficient_data_and_no_signal_runs_are_explicit() -> None:
     no_signal.scan_inputs = inputs  # type: ignore[method-assign]
     no_signal_result = run_scan("20260812", gateway=no_signal, config=DEFAULTS)
     assert all(item.state.value == "NO_SIGNAL" for item in no_signal_result.sectors)
+
+
+def test_fixture_pipeline_derives_three_day_diffusion_and_leader_proxy() -> None:
+    class DiffusionGateway(OfflineGateway):
+        def scan_inputs(self, analysis_date: str) -> dict[str, pd.DataFrame]:
+            values = super().scan_inputs(analysis_date)
+            dates = pd.bdate_range("2026-01-01", analysis_date)
+            raw = values["raw_bars"].copy()
+            adjusted = values["adjusted_bars"].copy()
+
+            def set_signal(symbol: str, date: pd.Timestamp) -> None:
+                mask = raw["symbol"].eq(symbol) & raw["date"].eq(date)
+                raw.loc[mask, ["open", "high", "low", "close", "volume"]] = [100.0, 102.7, 100.0, 102.5, 130.0]
+                adjusted.loc[mask, ["open", "high", "low", "close"]] = [100.0, 102.7, 100.0, 102.5]
+
+            # Move two of the original final-day signals to the two prior
+            # trading days and add one final-day signal.
+            for symbol in ("S00", "S01"):
+                final = raw["symbol"].eq(symbol) & raw["date"].eq(dates[-1])
+                raw.loc[final, ["open", "high", "low", "close", "volume"]] = [100.2, 100.3, 99.6, 100.1, 100.0]
+                adjusted.loc[final, ["open", "high", "low", "close"]] = [100.2, 100.3, 99.6, 100.1]
+            set_signal("S00", dates[-3])
+            set_signal("S01", dates[-2])
+            set_signal("S02", dates[-1])
+            set_signal("S03", dates[-1])
+            values["raw_bars"] = raw
+            values["adjusted_bars"] = adjusted
+            return values
+
+    result = run_scan("20260812", gateway=DiffusionGateway(), config=DEFAULTS)
+    sector = next(item for item in result.sectors if item.sector_code == "801730")
+    assert sector.state.value == "THREE_DAY_DIFFUSION"
+    assert (sector.three_day_sector_unique, sector.new_1, sector.new_2, sector.new_3) == (4, 1, 1, 2)
+    assert sector.liquidity_leader_proxy is False
+
+
+def test_fixture_pipeline_reports_corporate_action_mismatch() -> None:
+    class MismatchGateway(OfflineGateway):
+        def scan_inputs(self, analysis_date: str) -> dict[str, pd.DataFrame]:
+            values = super().scan_inputs(analysis_date)
+            adjusted = values["adjusted_bars"].copy()
+            adjusted.loc[adjusted["symbol"].eq("S00"), "high"] *= 1.01
+            values["adjusted_bars"] = adjusted
+            return values
+
+    result = run_scan("20260812", gateway=MismatchGateway(), config=DEFAULTS)
+    assert result.quality_metrics["corporate_action_mismatches"] == 1
+    assert {record["S00"] for record in result.stock_rejections if "S00" in record} == {
+        "CORPORATE_ACTION_MISMATCH"
+    }

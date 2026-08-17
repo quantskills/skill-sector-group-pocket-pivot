@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from numbers import Real
 from typing import Any, cast
 
 from .models import SectorResult
@@ -12,7 +13,7 @@ _DISCLAIMER = "仅供研究与教育，不构成投资建议，不承诺收益�
 
 
 def _finite(value: Any) -> Any:
-    if isinstance(value, float) and not math.isfinite(value):
+    if isinstance(value, Real) and not math.isfinite(value):
         raise ValueError("report values must be finite")
     if isinstance(value, dict):
         return {str(key): _finite(item) for key, item in value.items()}

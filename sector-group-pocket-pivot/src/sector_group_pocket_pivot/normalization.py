@@ -156,3 +156,36 @@ def align_bars(
         output[f"raw_{column}"] = merged[column]
     output["adjustment_factor"] = factors["close"]
     return output.sort_values(list(_KEY_COLUMNS), kind="mergesort").reset_index(drop=True)
+
+
+def corporate_action_mismatch_symbols(
+    raw: pd.DataFrame,
+    adjusted: pd.DataFrame,
+    *,
+    factor_tolerance: float = _FACTOR_TOLERANCE,
+    price_abs_tolerance: float = _PRICE_ABS_TOLERANCE,
+    price_rel_tolerance: float = _PRICE_REL_TOLERANCE,
+) -> set[str]:
+    """Return symbols with any raw/adjusted corporate-action inconsistency."""
+    merged = raw.merge(
+        adjusted,
+        on=list(_KEY_COLUMNS),
+        how="inner",
+        validate="one_to_one",
+        suffixes=("_raw", "_adjusted"),
+    )
+    factors = pd.DataFrame(
+        {
+            column: merged[f"{column}_raw"] / merged[f"{column}_adjusted"]
+            for column in _PRICE_COLUMNS
+        }
+    )
+    close_factor = factors["close"]
+    mismatch = factors.sub(close_factor, axis=0).abs().div(close_factor.abs(), axis=0).max(axis=1) > factor_tolerance
+    raw_high = merged[[f"{column}_raw" for column in ("open", "high", "low", "close")]].max(axis=1)
+    raw_low = merged[[f"{column}_raw" for column in ("open", "high", "low", "close")]].min(axis=1)
+    high_tolerance = price_abs_tolerance + price_rel_tolerance * raw_high.abs()
+    low_tolerance = price_abs_tolerance + price_rel_tolerance * raw_low.abs()
+    mismatch |= merged["limit_up"] < raw_high - high_tolerance
+    mismatch |= merged["limit_down"] > raw_low + low_tolerance
+    return set(merged.loc[mismatch, "symbol"].astype(str))
