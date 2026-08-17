@@ -1,0 +1,16 @@
+{
+  "name": "skill-sector-group-pocket-pivot",
+  "type": "skill",
+  "license": "GPL-3.0-only",
+  "language": ["zh-CN", "en"],
+  "recommended_repository": "skill-sector-group-pocket-pivot",
+  "current_repository": "skill-sector_group_pocket_pivot",
+  "description": "Sector-group Pocket Pivot resonance scanning and validation research skill.",
+  "runtime_entries": {
+    "codex": "AGENTS.md",
+    "claude_code": "CLAUDE.md",
+    "hermes": "HERMES.md",
+    "openclaw": "OPENCLAW.md"
+  },
+  "disclaimer": "Community research tooling only. Not investment advice, not a return promise, and not an official endorsement."
+}
