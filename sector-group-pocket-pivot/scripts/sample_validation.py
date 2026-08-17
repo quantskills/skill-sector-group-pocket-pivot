@@ -116,9 +116,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.review_file and not args.industry_review_file:
         overall_status = AgreementStatus.NOT_RUN
-    elif stock_agreement is None or industry_agreement is None:
-        overall_status = AgreementStatus.INCOMPLETE
-    elif AgreementStatus.INCOMPLETE in (stock_agreement.status, industry_agreement.status):
+    elif (
+        stock_agreement is None
+        or industry_agreement is None
+        or AgreementStatus.INCOMPLETE in (stock_agreement.status, industry_agreement.status)
+    ):
         overall_status = AgreementStatus.INCOMPLETE
     elif AgreementStatus.FAIL in (stock_agreement.status, industry_agreement.status):
         overall_status = AgreementStatus.FAIL

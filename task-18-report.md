@@ -75,3 +75,18 @@ Fixed `sample_validation.py` overall-status precedence so any supplied review
 with status `INCOMPLETE` remains `INCOMPLETE` even when the other review passes
 or fails. Added a regression using one incomplete stock review file and one
 valid industry review file; the focused suite now reports `10 passed`.
+
+## Round 3 fix
+
+Resolved Ruff `SIM114` in `sample_validation.py` by combining the two
+`INCOMPLETE` branches with a logical `or`. This preserves the existing status
+precedence and values: no review remains `NOT_RUN`, missing or incomplete
+reviews remain `INCOMPLETE`, a complete failed review remains `FAIL`, and two
+complete passing reviews remain `PASS`.
+
+## Round 3 verification
+
+- Focused manual-validation suite: `10 passed` with `PYTHONPATH=src pytest -q tests/unit/test_manual_validation.py`.
+- Explicit Ruff rule: `All checks passed!` with `ruff check --select SIM114 scripts/sample_validation.py`.
+- Full Ruff check: `All checks passed!` with `ruff check .`.
+- `git diff --check`: clean.
