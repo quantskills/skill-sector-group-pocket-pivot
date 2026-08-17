@@ -41,6 +41,15 @@ def _copy_artifact(value: bytes | bytearray | str | Path, destination: Path) -> 
         shutil.copyfile(source, destination)
 
 
+def _fsync_directory(directory: Path) -> None:
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    descriptor = os.open(directory, flags)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 def _validate_staged(stage: Path) -> None:
     missing = _REQUIRED.difference(path.name for path in stage.iterdir())
     if missing:
@@ -101,17 +110,22 @@ def publish_scan(
                 os.fsync(stream.fileno())
         latest = root / "latest"
         if backup.exists():
-            shutil.rmtree(backup)
+            shutil.rmtree(backup, ignore_errors=True)
+            if backup.exists():
+                raise PublicationError("could not remove stale publication backup")
         if latest.exists():
             os.replace(latest, backup)
+            _fsync_directory(root)
         try:
             os.replace(stage_path, latest)
+            _fsync_directory(root)
         except Exception:
             if backup.exists():
                 os.replace(backup, latest)
+                _fsync_directory(root)
             raise
         if backup.exists():
-            shutil.rmtree(backup)
+            shutil.rmtree(backup, ignore_errors=True)
         return manifest
     except PublicationError:
         raise
@@ -119,9 +133,12 @@ def publish_scan(
         raise PublicationError("atomic publication failed") from exc
     finally:
         if stage_path.exists():
-            shutil.rmtree(stage_path)
+            shutil.rmtree(stage_path, ignore_errors=True)
         if backup.exists() and not (root / "latest").exists():
             os.replace(backup, root / "latest")
+            _fsync_directory(root)
+        elif backup.exists():
+            shutil.rmtree(backup, ignore_errors=True)
 
 
 def validate_publication(output_root: Path) -> dict[str, Any]:
@@ -132,9 +149,23 @@ def validate_publication(output_root: Path) -> dict[str, Any]:
         if manifest.get("validation_status") != "pass":
             raise PublicationError("manifest validation_status is not pass")
         _validate_staged(latest)
-        for name, record in manifest["files"].items():
+        files = manifest.get("files")
+        if not isinstance(files, dict):
+            raise PublicationError("manifest files must be a mapping")
+        actual = {path.name for path in latest.iterdir() if path.is_file() and path.name != "MANIFEST.json"}
+        if set(files) != actual:
+            raise PublicationError("manifest artifact set does not match filesystem")
+        for name, record in files.items():
+            if not isinstance(name, str) or Path(name).name != name or Path(name).is_absolute():
+                raise PublicationError(f"manifest contains an unsafe artifact name: {name}")
+            if not isinstance(record, dict) or not isinstance(record.get("sha256"), str) or not isinstance(record.get("bytes"), int):
+                raise PublicationError(f"manifest record is invalid: {name}")
             path = latest / name
-            if not path.is_file() or _sha256(path) != record["sha256"]:
+            if not path.is_file():
+                raise PublicationError(f"manifest artifact is missing: {name}")
+            if path.stat().st_size != record["bytes"]:
+                raise PublicationError(f"manifest byte size mismatch: {name}")
+            if _sha256(path) != record["sha256"]:
                 raise PublicationError(f"hash mismatch: {name}")
         return manifest
     except PublicationError:

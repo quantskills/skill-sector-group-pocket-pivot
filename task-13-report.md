@@ -21,3 +21,22 @@ git diff --check: passed
 ```
 
 The skipped test is the existing opt-in PandaData online smoke test. A direct mypy check remains constrained by the environment: `jsonschema` stubs are not installed, and the installed NumPy stubs require Python 3.12 while the project configuration targets Python 3.10.
+
+## Task 13 fix round 1
+
+Closed the review findings for the Luna medium scope:
+
+- Publication validation now requires exact filesystem/manifest artifact-set parity and verifies both SHA-256 and recorded byte counts.
+- Atomic replacement fsyncs the output directory after renames, restores and fsyncs the prior publication on failure, and performs non-masking backup/staging cleanup.
+- Event-study CLI modes are explicit and mutually exclusive; offline fixtures honor the fixture event date and requested start/end range.
+- Scan range selection now consumes the fixture or PandaData gateway trade calendar and filters `is_trade`, with no `bdate_range` synthesis.
+- Added regressions for manifest completeness/bytes, directory fsync, event-study mode/range handling, and `is_trade` calendar filtering.
+
+Verification:
+
+```text
+Focused publication/CLI/event-study/pipeline tests: 21 passed
+Full test suite: 162 passed, 1 skipped
+Ruff: All checks passed
+git diff --check: passed
+```

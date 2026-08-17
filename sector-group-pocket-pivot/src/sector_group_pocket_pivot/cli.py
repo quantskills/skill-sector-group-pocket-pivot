@@ -38,6 +38,21 @@ class FixtureGateway:
         return {name: pd.read_csv(self.directory / f"{name}.csv") for name in _CANONICAL}
 
 
+def _range_calendar_dates(calendar: pd.DataFrame, start: str, end: str) -> list[str]:
+    column = "nature_date" if "nature_date" in calendar.columns else "date"
+    if column not in calendar.columns:
+        raise ValueError("calendar must contain nature_date or date")
+    dates = pd.to_datetime(calendar[column], errors="coerce")
+    if dates.isna().any():
+        raise ValueError("calendar contains invalid dates")
+    if "is_trade" in calendar.columns:
+        flags = pd.to_numeric(calendar["is_trade"], errors="coerce").fillna(0).astype(bool)
+        dates = dates[flags.to_numpy()]
+    start_date = pd.Timestamp(start)
+    end_date = pd.Timestamp(end)
+    return [value.strftime("%Y%m%d") for value in dates.sort_values().drop_duplicates() if start_date <= value <= end_date]
+
+
 def _date_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     if bool(args.date) == bool(args.start_date or args.end_date):
         raise ValueError("provide either --date or both --start-date and --end-date")
@@ -81,12 +96,13 @@ def _scan(args: argparse.Namespace) -> int:
         dates = [args.date]
     elif isinstance(gateway, FixtureGateway):
         inputs = gateway.scan_inputs(args.end_date)
-        calendar = inputs["calendar"]
-        column = "nature_date" if "nature_date" in calendar else "date"
-        available = pd.to_datetime(calendar[column], errors="coerce").dropna().sort_values()
-        dates = [value.strftime("%Y%m%d") for value in available if args.start_date <= value.strftime("%Y%m%d") <= args.end_date]
+        dates = _range_calendar_dates(inputs["calendar"], args.start_date, args.end_date)
     else:
-        dates = [value.strftime("%Y%m%d") for value in pd.bdate_range(args.start_date, args.end_date)]
+        dates = _range_calendar_dates(
+            pd.DataFrame(gateway.trade_calendar(args.start_date, args.end_date)),
+            args.start_date,
+            args.end_date,
+        )
     if not dates:
         raise ValueError("date range contains no fixture trading dates")
     for analysis_date in dates:
@@ -116,18 +132,40 @@ def _parquet_bytes(frame: pd.DataFrame) -> bytes:
 
 def _event_study(args: argparse.Namespace) -> int:
     _date_args(_event_parser_for_error, args)
+    if args.offline and args.online:
+        raise ValueError("--offline and --online are mutually exclusive")
+    if args.offline_fixture is not None and args.online:
+        raise ValueError("--offline-fixture and --online are mutually exclusive")
     if args.offline_fixture is None:
         if not args.online:
-            raise GatewayError("choose --offline-fixture or explicit --online")
+            raise GatewayError("choose --offline or explicit --online")
         raise GatewayError("online event-study adapter is not available")
+    if not args.offline and not args.online:
+        args.offline = True
     if not args.offline_fixture.is_dir():
         raise ValueError("--offline-fixture must be a directory")
     source = args.offline_fixture / "event_study.json"
     if not source.is_file():
         raise ValueError("offline fixture directory is missing event_study.json")
     payload = json.loads(source.read_text(encoding="utf-8"))
-    event_date = args.date or args.end_date
-    result = evaluate_event(EventStudyContext(event_date=event_date, event_members=tuple(payload["event_members"]), prices=payload["prices"], all_a_prices=payload.get("all_a_prices")))
+    event_date = payload.get("event_date") or args.date or args.start_date
+    if event_date is None:
+        raise ValueError("event-study fixture must contain event_date")
+    start = args.start_date
+    end = args.end_date
+
+    def within_range(prices: Any) -> Any:
+        if start is None or end is None:
+            return prices
+        if isinstance(prices, pd.DataFrame):
+            dates = pd.to_datetime(prices["date"], errors="coerce")
+            return prices.loc[dates.between(pd.Timestamp(start), pd.Timestamp(end))].copy()
+        return {
+            symbol: {date: value for date, value in series.items() if start <= pd.Timestamp(date).strftime("%Y%m%d") <= end}
+            for symbol, series in prices.items()
+        }
+
+    result = evaluate_event(EventStudyContext(event_date=event_date, event_members=tuple(payload["event_members"]), prices=within_range(payload["prices"]), all_a_prices=within_range(payload.get("all_a_prices")) if payload.get("all_a_prices") is not None else None))
     print(json.dumps(result.__dict__, ensure_ascii=False, sort_keys=True, allow_nan=False, default=lambda value: {str(k): v for k, v in value.items()}))
     return 0
 
@@ -156,8 +194,10 @@ def main(argv: list[str] | None = None) -> int:
     event_group.add_argument("--date", type=_date)
     event_group.add_argument("--start-date", type=_date)
     event_parser.add_argument("--end-date", type=_date)
+    event_mode = event_parser.add_mutually_exclusive_group()
+    event_mode.add_argument("--offline", action="store_true")
+    event_mode.add_argument("--online", action="store_true")
     event_parser.add_argument("--offline-fixture", type=Path)
-    event_parser.add_argument("--online", action="store_true")
     validate_parser = subparsers.add_parser("validate")
     validate_parser.add_argument("--offline", action="store_true")
     validate_parser.add_argument("--online", action="store_true")

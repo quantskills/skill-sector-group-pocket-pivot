@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from sector_group_pocket_pivot import publication
 from sector_group_pocket_pivot.errors import PublicationError
 from sector_group_pocket_pivot.publication import publish_scan, validate_publication
 
@@ -53,3 +54,26 @@ def test_hash_mismatch_is_rejected_without_touching_latest(tmp_path: Path) -> No
     (tmp_path / "latest" / "report.md").write_text("tampered\n", encoding="utf-8")
     with pytest.raises(PublicationError):
         validate_publication(tmp_path)
+
+
+def test_manifest_must_match_filesystem_and_record_byte_counts(tmp_path: Path) -> None:
+    publish_scan({"sector_summary.json": json.dumps(_summary()).encode(), "report.md": b"report\n"}, tmp_path)
+    latest = tmp_path / "latest"
+    (latest / "unrecorded.txt").write_text("extra", encoding="utf-8")
+    with pytest.raises(PublicationError, match="artifact set"):
+        validate_publication(tmp_path)
+
+    (latest / "unrecorded.txt").unlink()
+    manifest_path = latest / "MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"]["report.md"]["bytes"] += 1
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(PublicationError, match="byte size"):
+        validate_publication(tmp_path)
+
+
+def test_publish_fsyncs_output_directory_after_replace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fsynced: list[Path] = []
+    monkeypatch.setattr(publication, "_fsync_directory", fsynced.append)
+    publish_scan({"sector_summary.json": json.dumps(_summary()).encode(), "report.md": b"report\n"}, tmp_path)
+    assert fsynced == [tmp_path]
