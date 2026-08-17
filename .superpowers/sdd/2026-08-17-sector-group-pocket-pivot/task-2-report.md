@@ -85,3 +85,58 @@ No unrelated task files were modified. The post-commit working tree is clean.
 
 - The brief does not enumerate constructor fields for the four result dataclasses; fields were selected from the approved design and kept conservative for later domain tasks.
 - PyYAML does not ship type stubs in the locked development environment, so `config.py` contains a narrowly scoped import annotation; runtime parsing is covered by the focused tests.
+
+## Review fix round 1/5
+
+### Review findings addressed
+
+1. All fraction-valued rule fields are now validated against `[0, 1]`, including the base range/return caps and pivot return/extension thresholds.
+2. Base windows must be positive, strictly decreasing, and composed of exact integers; YAML booleans and zero/negative values are rejected.
+3. Malformed nested score weights now raise `ConfigurationError` rather than leaking conversion exceptions.
+4. Integer-valued fields use strict type validation rather than `int(...)` coercion; counts must be positive where applicable and display precision must be a nonnegative integer.
+5. Tests mutate the actual nested `score.quality_weights` field and cover each new fraction and integer validation path.
+6. Interpolation nodes now require finite numeric pairs with exactly two values, increasing x coordinates, and y scores in `[0, 100]`. The defaults completeness concern remains unverifiable from the Task 2 brief and is not claimed as resolved beyond the fields represented in `defaults.yml`.
+
+### RED evidence
+
+Command:
+
+```text
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run pytest sector-group-pocket-pivot/tests/unit/test_config.py -v
+```
+
+The first regression run collected 24 tests and produced `22 failed, 2 passed`. It exposed the raw `ValueError` from malformed nested weights and the missing validation behavior. It also revealed that the initial test replacement helper used section-qualified keys that did not match the nested YAML lines; the helper and test cases were corrected before the final GREEN run. This report does not treat that intermediate run as valid coverage evidence.
+
+### GREEN and verification evidence
+
+```text
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run pytest sector-group-pocket-pivot/tests -v
+```
+
+Result: `32 passed in 0.65s`.
+
+```text
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run mypy sector-group-pocket-pivot/src/sector_group_pocket_pivot/config.py sector-group-pocket-pivot/src/sector_group_pocket_pivot/models.py
+```
+
+Result: `Success: no issues found in 2 source files`.
+
+```text
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run ruff check sector-group-pocket-pivot/src/sector_group_pocket_pivot/config.py sector-group-pocket-pivot/src/sector_group_pocket_pivot/models.py sector-group-pocket-pivot/src/sector_group_pocket_pivot/errors.py sector-group-pocket-pivot/tests/unit/test_config.py sector-group-pocket-pivot/tests/unit/test_models.py
+git diff --check
+```
+
+Results: `All checks passed!`; no whitespace errors.
+
+### Files changed in this round
+
+- `sector-group-pocket-pivot/src/sector_group_pocket_pivot/config.py`
+- `sector-group-pocket-pivot/tests/unit/test_config.py`
+- This report
+
+### Self-review and concerns
+
+- Rechecked every requested fraction field and each strict integer field against a mutated copy of the defaults.
+- Rechecked malformed weights, duplicate/out-of-range/malformed nodes, bool windows, and zero windows through `pytest.raises(ConfigurationError)` assertions.
+- No unrelated task files changed.
+- The defaults completeness concern remains open because the brief does not provide a machine-checkable exhaustive field list; the implementation does not claim otherwise.

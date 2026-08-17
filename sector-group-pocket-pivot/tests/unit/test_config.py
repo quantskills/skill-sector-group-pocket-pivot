@@ -7,6 +7,12 @@ from sector_group_pocket_pivot.errors import ConfigurationError
 DEFAULTS = Path("sector-group-pocket-pivot/config/defaults.yml")
 
 
+def config_with_replacement(tmp_path: Path, old: str, new: str) -> Path:
+    path = tmp_path / "config.yml"
+    path.write_text(DEFAULTS.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+    return path
+
+
 def test_defaults_encode_approved_contract() -> None:
     config = load_config(DEFAULTS)
     assert config.rule_version == "v1.0.0"
@@ -20,29 +26,89 @@ def test_defaults_encode_approved_contract() -> None:
 
 def test_invalid_weights_are_rejected(tmp_path: Path) -> None:
     path = tmp_path / "bad.yml"
-    path.write_text("rule_version: v1\nquality_weights: {volume: 1.0}\n", encoding="utf-8")
+    path.write_text(
+        DEFAULTS.read_text(encoding="utf-8").replace(
+            "quality_weights: [0.30, 0.25, 0.20, 0.15, 0.10]",
+            "quality_weights: [0.30, bad, 0.20, 0.15, 0.10]",
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigurationError):
+        load_config(path)
+
+
+@pytest.mark.parametrize("bad_weights", ["{volume: 1.0}", "not-a-list"])
+def test_malformed_nested_weights_raise_configuration_error(tmp_path: Path, bad_weights: str) -> None:
+    path = config_with_replacement(
+        tmp_path,
+        "quality_weights: [0.30, 0.25, 0.20, 0.15, 0.10]",
+        f"quality_weights: {bad_weights}",
+    )
     with pytest.raises(ConfigurationError):
         load_config(path)
 
 
 @pytest.mark.parametrize(
-    ("key", "value"),
+    ("old", "new"),
     [
-        ("base.windows", [20, 20, 10]),
-        ("base.atr_coverage", 1.1),
-        ("pivot.min_close_location", -0.1),
-        ("pivot.min_signal_amount", 0),
+        ("windows: [40, 30, 20, 15]", "windows: [40, 30, 20, 0]"),
+        ("windows: [40, 30, 20, 15]", "windows: [40, 30, 20, true]"),
+        ("min_coverage: 0.90", "min_coverage: 1.1"),
+        ("max_range: 0.20", "max_range: 1.1"),
+        ("max_six_day_return: 0.15", "max_six_day_return: -0.1"),
+        ("max_three_day_return: 0.20", "max_three_day_return: 1.1"),
+        ("min_close_location: 0.60", "min_close_location: -0.1"),
+        ("min_return: 0.02", "min_return: 1.1"),
+        ("min_ma10_extension: 0.00", "min_ma10_extension: -0.1"),
+        ("max_ma10_extension: 0.10", "max_ma10_extension: 1.1"),
+        ("max_ma20_extension: 0.15", "max_ma20_extension: 1.1"),
+        ("max_prior_base_extension: 0.05", "max_prior_base_extension: 1.1"),
+        ("min_signal_rate: 0.15", "min_signal_rate: -0.1"),
+        ("min_three_day_coverage: 0.20", "min_three_day_coverage: 1.1"),
     ],
 )
-def test_invalid_rule_values_are_rejected(tmp_path: Path, key: str, value: object) -> None:
-    path = tmp_path / "bad.yml"
-    path.write_text(
-        "rule_version: v1.0.0\ndata_version: panda-data-v1\n"
-        f"{key.split('.')[0]}:\n  {key.split('.')[1]}: {value!r}\n",
-        encoding="utf-8",
-    )
+def test_invalid_rule_values_are_rejected(tmp_path: Path, old: str, new: str) -> None:
+    path = config_with_replacement(tmp_path, old, new)
     with pytest.raises(ConfigurationError):
         load_config(path)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("min_contraction_conditions: 2", "min_contraction_conditions: 2.5"),
+        ("min_members: 8", "min_members: true"),
+        ("min_signals: 3", "min_signals: 3.0"),
+        ("min_three_day_members: 4", "min_three_day_members: 4.0"),
+        ("min_three_day_quality_members: 2", "min_three_day_quality_members: false"),
+        ("display_decimals: 2", "display_decimals: 2.0"),
+    ],
+)
+def test_integer_fields_reject_coercible_non_integers(tmp_path: Path, old: str, new: str) -> None:
+    with pytest.raises(ConfigurationError):
+        load_config(config_with_replacement(tmp_path, old, new))
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (
+            "volume_nodes: [[1.0, 50], [1.2, 70], [1.5, 90], [2.0, 100]]",
+            "volume_nodes: [[1.0, 50], [1.0, 70], [1.5, 90], [2.0, 100]]",
+        ),
+        (
+            "close_location_nodes: [[0.60, 50], [0.75, 75], [0.90, 100]]",
+            "close_location_nodes: [[0.60, 50], [0.75, 101], [0.90, 100]]",
+        ),
+        (
+            "body_gain_nodes: [[0.0, 20], [0.02, 60], [0.05, 100]]",
+            "body_gain_nodes: [[0.0, 20, 1], [0.02, 60], [0.05, 100]]",
+        ),
+    ],
+)
+def test_score_nodes_must_match_declared_contract(tmp_path: Path, old: str, new: str) -> None:
+    with pytest.raises(ConfigurationError):
+        load_config(config_with_replacement(tmp_path, old, new))
 
 
 def test_loaded_configuration_is_immutable() -> None:
