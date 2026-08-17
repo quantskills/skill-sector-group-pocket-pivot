@@ -1,5 +1,26 @@
 # Task 17 report
 
+## Round 1 artifact corrections
+
+The external benchmark artifacts were corrected without changing the Skill or
+evaluation definitions:
+
+- Removed the single `Reading prompt from stdin...` preamble from each baseline
+  `outputs/transcript.jsonl`; every remaining line parses as JSON.
+- Recomputed all token totals from the same definition for both configurations:
+  `input_tokens + output_tokens + reasoning_output_tokens` from the final
+  transcript `turn.completed`; cached input tokens are excluded. Baseline totals
+  are now 212,690, 413,167, and 445,292; mean 357,049.7 ± 126,046.8. The
+  comparable mean delta is +35,247.3 tokens.
+- Replaced benchmark provenance placeholders with the available Luna model and
+  repository Skill path. The analyzer model remains explicitly `unknown` because
+  no analyzer-model record is available.
+- Regenerated `review.html` from the corrected benchmark and transcript files.
+
+The with-Skill mean remains 392,297 ± 15,053.7 tokens. Time is still reported
+descriptively only because the two sides use different observed-duration sources;
+no time delta is used as a causal comparison.
+
 ## Result
 
 Completed the Task 17 GREEN evaluation pass on `main` with the existing Skill
