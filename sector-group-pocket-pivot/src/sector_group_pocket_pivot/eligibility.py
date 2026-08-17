@@ -48,10 +48,14 @@ def active_l2_memberships(members: pd.DataFrame, analysis_date: pd.Timestamp) ->
 
 
 def _point_symbols(trade_list: pd.DataFrame, point: pd.Timestamp) -> list[str]:
+    if "date" not in trade_list.columns:
+        raise DataContractError("missing trade-list date column")
     symbol_column = _symbol_column(trade_list, "symbol", "stock_symbol")
-    result = trade_list
-    if "date" in result.columns:
-        result = result.loc[result["date"].map(_date).eq(point)]
+    try:
+        dates = trade_list["date"].map(_date)
+    except DataContractError as exc:
+        raise DataContractError("invalid trade-list date") from exc
+    result = trade_list.loc[dates.eq(point)]
     return sorted(result[symbol_column].dropna().astype(str).unique().tolist())
 
 
@@ -62,10 +66,28 @@ def _risk_warning(symbol_changes: pd.DataFrame, symbol: str, point: pd.Timestamp
     events = symbol_changes.loc[symbol_changes[symbol_column].astype(str).eq(symbol)].copy()
     if "change_date" not in events.columns:
         return False
-    events = events.loc[events["change_date"].map(_date).le(point)].sort_values("change_date", kind="mergesort")
+    try:
+        events["_change_date"] = events["change_date"].map(_date)
+    except DataContractError as exc:
+        raise DataContractError("invalid status-change date") from exc
+    events = events.loc[events["_change_date"].le(point)].copy()
+    if events.empty:
+        return False
+    events["_event_text"] = events.apply(
+        lambda event: " ".join(str(event.get(column, "")) for column in ("type", "description", "name")),
+        axis=1,
+    )
+    events["_is_removal"] = events["_event_text"].str.upper().map(
+        lambda text: int(any(token in text for token in ("REMOVE", "DELETE", "CANCEL", "解除", "撤销", "取消")))
+    )
+    # No source timestamp is available, so removals precede additions on a
+    # shared date, and the remaining event text provides a stable tie-break.
+    events = events.sort_values(
+        ["_change_date", "_is_removal", "_event_text"], kind="mergesort"
+    )
     active = False
     for _, event in events.iterrows():
-        text = " ".join(str(event.get(column, "")) for column in ("type", "description", "name")).upper()
+        text = event["_event_text"].upper()
         if not any(token in text for token in ("ST", "RISK", "退市整理", "特别处理")):
             continue
         if any(token in text for token in ("REMOVE", "DELETE", "CANCEL", "解除", "撤销", "取消")):
@@ -120,7 +142,9 @@ def eligible_symbols(
                 reason = "RISK_WARNING"
             else:
                 rows = panel.loc[panel["symbol"].eq(symbol) & panel["date"].eq(point)]
-                history = panel.loc[panel["symbol"].eq(symbol)].copy()
+                history = panel.loc[
+                    panel["symbol"].eq(symbol) & panel["date"].ge(listed)
+                ].copy()
                 valid_history = history.loc[
                     history["raw_volume"].gt(0)
                     & history["raw_amount"].gt(0)
