@@ -147,3 +147,11 @@ class SectorResult:
     new_2: int = 0
     new_3: int = 0
     liquidity_leader_proxy: bool = False
+
+    @property
+    def sector_code(self) -> str:
+        return self.industry_code
+
+    @property
+    def pocket_pivot_count(self) -> int:
+        return self.signals
