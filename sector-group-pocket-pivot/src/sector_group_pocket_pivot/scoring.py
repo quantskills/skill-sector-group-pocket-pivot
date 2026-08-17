@@ -28,6 +28,7 @@ class GroupScoreContext:
     rate_multiple_nodes: tuple[tuple[float, float], ...] = (
         (1.0, 0.0), (2.0, 60.0), (4.0, 85.0), (8.0, 100.0)
     )
+    three_day_coverage: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -60,11 +61,8 @@ def _market_excess(context: GroupScoreContext) -> float:
         rate_score = interpolate_score(context.rate_multiple, context.rate_multiple_nodes)
     p_score = 0.0
     if context.fisher_pvalue is not None and 0.0 < context.fisher_pvalue <= 1.0:
-        p_score = interpolate_score(
-            -log10(context.fisher_pvalue),
-            ((0.0, 0.0), (1.0, 50.0), (2.0, 75.0), (3.0, 90.0), (5.0, 100.0)),
-        )
-    return (rate_score + p_score) / 2.0
+        p_score = max(0.0, min(100.0, -log10(context.fisher_pvalue) / 3.0 * 100.0))
+    return 0.60 * rate_score + 0.40 * p_score
 
 
 def score_group(context: GroupScoreContext) -> GroupScore | None:
@@ -76,16 +74,14 @@ def score_group(context: GroupScoreContext) -> GroupScore | None:
     if len(context.industry_rates) <= 1:
         return None
     trigger_rate = average_rank_percentile(context.sector_rate, context.industry_rates)
-    breadth = (
-        average_rank_percentile(context.breadth, context.breadth_values)
-        if context.breadth_values
-        else max(0.0, min(100.0, context.breadth * 100.0))
-    )
+    current_participation = max(0.0, min(1.0, float(context.breadth)))
+    three_day_coverage = max(0.0, min(1.0, float(context.three_day_coverage)))
+    breadth = 100.0 * (0.60 * current_participation + 0.40 * three_day_coverage)
     components = tuple(
         max(0.0, min(100.0, float(value))) for value in context.price_confirmation_components
     )
     components = (components[0], components[1], components[2])
-    price_confirmation = sum(components) / 3.0
+    price_confirmation = 0.40 * components[0] + 0.30 * components[1] + 0.30 * components[2]
     total = round(
         0.30 * trigger_rate
         + 0.25 * _market_excess(context)

@@ -22,3 +22,27 @@ Mypy event_study.py: Success: no issues found
 ```
 
 The existing repository-wide typing debt remains in the pre-existing `PivotContext`/pandas annotations in `scoring.py`; it was not expanded into unrelated refactoring.
+
+## Task 10 fix round 1
+
+Addressed review findings:
+
+- `market_excess` is now exactly `0.60 * rate_score + 0.40 * p_score`, with `p_score = clip(-log10(p) / 3, 0, 1) * 100`.
+- Breadth is now exactly `0.60 * current_participation + 0.40 * three_day_coverage`.
+- Price confirmation is now exactly `0.40 / 0.30 / 0.30` across its three components.
+- Event horizons select the nth observed trading-date endpoint after the event; calendar offsets are not used.
+- An omitted all-A benchmark is explicitly unavailable: all-A and excess returns are `None`, never industry-price reuse.
+- Added regression tests for all four formulas, weekend endpoint selection, missing benchmarks, and future-price causality.
+
+## Fix-round verification
+
+```text
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run pytest sector-group-pocket-pivot/tests/unit/test_group_scoring.py sector-group-pocket-pivot/tests/unit/test_event_study.py sector-group-pocket-pivot/tests/integration/test_event_study_causality.py -q
+9 passed in 1.38s
+
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run ruff check sector-group-pocket-pivot/src sector-group-pocket-pivot/tests
+All checks passed!
+
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run pytest sector-group-pocket-pivot/tests -q
+128 passed in 4.92s
+```

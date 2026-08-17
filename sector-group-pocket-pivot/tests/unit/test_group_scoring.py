@@ -19,6 +19,7 @@ def group_context() -> GroupScoreContext:
         median_quality=80.0,
         breadth=0.40,
         price_confirmation_components=(75.0, 80.0, 85.0),
+        three_day_coverage=0.80,
     )
 
 
@@ -48,5 +49,27 @@ def test_average_rank_percentile_is_fifty_for_one_industry() -> None:
         median_quality=70.0,
         breadth=0.20,
         price_confirmation_components=(50.0, 50.0, 50.0),
+        three_day_coverage=0.20,
     )
     assert average_rank_percentile(context.sector_rate, context.industry_rates) == 50.0
+
+
+def test_group_score_uses_exact_market_breadth_and_price_weights() -> None:
+    context = GroupScoreContext(
+        industry_rates=(0.01, 0.02),
+        sector_rate=0.02,
+        market_rate=0.01,
+        rate_multiple=4.0,
+        fisher_pvalue=0.001,
+        median_quality=0.0,
+        breadth=0.40,
+        three_day_coverage=0.80,
+        price_confirmation_components=(10.0, 20.0, 30.0),
+    )
+
+    result = score_group(context)
+
+    assert result is not None
+    assert result.market_excess == pytest.approx(0.60 * 85.0 + 0.40 * 100.0)
+    assert result.breadth == pytest.approx(56.0)
+    assert result.price_confirmation == pytest.approx(0.40 * 10.0 + 0.30 * 20.0 + 0.30 * 30.0)

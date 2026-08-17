@@ -74,7 +74,25 @@ def evaluate_event(context: EventStudyContext, horizons: tuple[int, ...] = (1, 5
     event_date = pd.Timestamp(str(context.event_date)).normalize()
     cohort = tuple(dict.fromkeys(context.event_members))
     member_prices = _price_series(context.prices)
-    market_prices = _price_series(context.all_a_prices) if context.all_a_prices is not None else member_prices
+    market_prices = _price_series(context.all_a_prices) if context.all_a_prices is not None else None
+    observed_dates = sorted(
+        {
+            date
+            for series in member_prices.values()
+            for date in series.index
+            if date > event_date
+        }
+        | (
+            {
+                date
+                for series in market_prices.values()
+                for date in series.index
+                if date > event_date
+            }
+            if market_prices is not None
+            else set()
+        )
+    )
     industry_return: dict[int, float | None] = {}
     all_a_return: dict[int, float | None] = {}
     excess_return: dict[int, float | None] = {}
@@ -91,7 +109,11 @@ def evaluate_event(context: EventStudyContext, horizons: tuple[int, ...] = (1, 5
             if series is None or event_date not in series.index:
                 continue
             event_price = float(series.loc[event_date])
-            endpoint_date = event_date + pd.Timedelta(days=horizon)
+            endpoint_date = (
+                observed_dates[horizon - 1] if horizon <= len(observed_dates) else None
+            )
+            if endpoint_date is None:
+                continue
             if endpoint_date not in series.index:
                 continue
             endpoint = series.loc[endpoint_date]
@@ -101,16 +123,15 @@ def evaluate_event(context: EventStudyContext, horizons: tuple[int, ...] = (1, 5
             path = series.loc[(series.index > event_date) & (series.index <= endpoint_date)]
             member_mae.append(float((path / event_price - 1.0).min()))
         market_returns: list[float] = []
-        for series in market_prices.values():
-            if event_date not in series.index:
-                continue
-            endpoint_date = event_date + pd.Timedelta(days=horizon)
-            if endpoint_date not in series.index:
-                continue
-            event_price = float(series.loc[event_date])
-            endpoint = float(series.loc[endpoint_date])
-            if isfinite(event_price) and isfinite(endpoint) and event_price != 0:
-                market_returns.append(endpoint / event_price - 1.0)
+        endpoint_date = observed_dates[horizon - 1] if horizon <= len(observed_dates) else None
+        if market_prices is not None and endpoint_date is not None:
+            for series in market_prices.values():
+                if event_date not in series.index or endpoint_date not in series.index:
+                    continue
+                event_price = float(series.loc[event_date])
+                endpoint = float(series.loc[endpoint_date])
+                if isfinite(event_price) and isfinite(endpoint) and event_price != 0:
+                    market_returns.append(endpoint / event_price - 1.0)
         industry_return[horizon] = _metric(member_returns)
         all_a_return[horizon] = _metric(market_returns)
         industry_value = industry_return[horizon]

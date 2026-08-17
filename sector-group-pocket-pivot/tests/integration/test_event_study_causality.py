@@ -12,8 +12,14 @@ def _prices(include_future: bool) -> pd.DataFrame:
     if include_future:
         rows.extend(
             [
-                {"date": "2026-01-06", "symbol": "A", "adjusted_close": 105.0},
-                {"date": "2026-01-06", "symbol": "B", "adjusted_close": 104.0},
+                {"date": date, "symbol": symbol, "adjusted_close": price}
+                for date, prices in (
+                    ("2026-01-05", (102.0, 103.0)),
+                    ("2026-01-06", (103.0, 102.0)),
+                    ("2026-01-07", (104.0, 103.0)),
+                    ("2026-01-08", (105.0, 104.0)),
+                )
+                for symbol, price in zip(("A", "B"), prices)
             ]
         )
     return pd.DataFrame(rows)
