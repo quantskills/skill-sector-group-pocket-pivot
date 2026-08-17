@@ -18,26 +18,16 @@ def _load_sdk() -> Any:
     """Load the optional SDK only when an online gateway is requested."""
     try:
         return importlib.import_module("panda_data")
-    except ImportError as exc:
-        raise GatewayError("PandaData SDK is unavailable") from exc
+    except ImportError:
+        raise GatewayError("PandaData SDK is unavailable") from None
 
 
 def _authenticated_sdk(sdk: Any, username: str, password: str) -> Any:
-    """Build or authenticate a client without returning credentials to callers."""
-    for name in ("PandaData", "Client"):
-        client_type = getattr(sdk, name, None)
-        if client_type is not None:
-            try:
-                return client_type(username=username, password=password)
-            except TypeError:
-                return client_type(username, password)
-
-    for name in ("login", "set_token"):
-        login = getattr(sdk, name, None)
-        if callable(login):
-            login(username, password)
-            return sdk
-
+    """Authenticate the module-level SDK through its documented entry point."""
+    init_token = getattr(sdk, "init_token", None)
+    if not callable(init_token):
+        raise TypeError("PandaData SDK does not expose init_token")
+    init_token(username=username, password=password)
     return sdk
 
 
@@ -81,8 +71,8 @@ class PandaDataGateway:
             raise GatewayError("PandaData credentials are required")
         try:
             sdk = _authenticated_sdk(_load_sdk(), username, password)
-        except Exception as exc:
-            raise GatewayError("PandaData SDK initialization failed") from exc
+        except Exception:  # noqa: BLE001 - initialization failures must be sanitized.
+            raise GatewayError("PandaData SDK initialization failed") from None
         return cls(sdk, username, password, max_retries=max_retries)
 
     def _request(self, interface: str, date_range: str, **kwargs: object) -> Any:
@@ -131,7 +121,18 @@ class PandaDataGateway:
         return raw, adjusted
 
     def stock_detail(self, symbols: Sequence[str] | str) -> Any:
-        return self._request("get_stock_detail", _symbols(symbols), symbol=_symbols(symbols))
+        symbol: str | list[str]
+        if isinstance(symbols, str):
+            symbol = symbols
+        else:
+            symbol = [str(item) for item in symbols]
+        return self._request(
+            "get_stock_detail",
+            _symbols(symbols),
+            symbol=symbol,
+            fields=[],
+            status=None,
+        )
 
     def status_changes(self, symbols: Sequence[str] | str, start_date: str, end_date: str) -> Any:
         return self._request(
@@ -142,16 +143,28 @@ class PandaDataGateway:
             end_date=end_date,
         )
 
-    def industry_constituents(self, start_date: str, end_date: str) -> Any:
+    def industry_constituents(
+        self,
+        industry_code: str | None = None,
+        stock_symbol: str | None = None,
+        level: str | None = None,
+    ) -> Any:
         return self._request(
             "get_industry_constituents",
-            f"{start_date}..{end_date}",
-            start_date=start_date,
-            end_date=end_date,
+            industry_code or stock_symbol or "selectors",
+            industry_code=industry_code,
+            stock_symbol=stock_symbol,
+            level=level,
+            fields=[],
         )
 
-    def industry_detail(self) -> Any:
-        return self._request("get_industry_detail", "all dates")
+    def industry_detail(self, level: str | None = None) -> Any:
+        return self._request(
+            "get_industry_detail",
+            level or "all levels",
+            level=level,
+            fields=[],
+        )
 
     def share_float(self, symbols: Sequence[str] | str, start_date: str, end_date: str) -> Any:
         return self._request(

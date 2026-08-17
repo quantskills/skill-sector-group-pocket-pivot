@@ -23,3 +23,22 @@ git diff --check: passed
 ```
 
 The online smoke test was not run against the real service because it is opt-in and the required authorization/credentials were not enabled.
+
+## Task 11 fix round 1
+
+Addressed review findings in the PandaData gateway:
+
+- `from_environment()` now authenticates the module-level SDK through the documented `panda_data.init_token(username=..., password=...)` path, covered by a fake SDK test.
+- `stock_detail()` now sends the documented symbol, full-field, and status arguments.
+- `industry_constituents()` now sends industry/stock selectors, level, and full fields; `industry_detail()` now sends level and full fields.
+- SDK initialization failures and optional-SDK import failures no longer retain chained exceptions that could contain credentials.
+
+Verification:
+
+```text
+Focused gateway tests: 9 passed
+Full test suite: 141 passed, 1 skipped
+Ruff: All checks passed
+Mypy data_gateway.py: Success: no issues found in 1 source file
+git diff --check: passed
+```

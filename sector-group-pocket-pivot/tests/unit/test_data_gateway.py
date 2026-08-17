@@ -10,10 +10,12 @@ from sector_group_pocket_pivot.errors import GatewayError
 @dataclass
 class FakeSDK:
     calls: list[str] = field(default_factory=list)
+    call_kwargs: list[tuple[str, dict[str, object]]] = field(default_factory=list)
     failures: dict[str, int] = field(default_factory=dict)
 
     def _response(self, name: str, **kwargs: object) -> dict[str, object]:
         self.calls.append(name)
+        self.call_kwargs.append((name, kwargs))
         remaining = self.failures.get(name, 0)
         if remaining:
             self.failures[name] = remaining - 1
@@ -49,18 +51,39 @@ def test_environment_credentials_are_not_in_error(monkeypatch: pytest.MonkeyPatc
 
 def test_sdk_is_loaded_lazily(monkeypatch: pytest.MonkeyPatch) -> None:
     loaded = False
+    token_calls: list[dict[str, str]] = []
+
+    class TokenSDK(FakeSDK):
+        def init_token(self, **kwargs: str) -> None:
+            token_calls.append(kwargs)
 
     def load_sdk() -> object:
         nonlocal loaded
         loaded = True
-        return FakeSDK()
+        return TokenSDK()
 
     monkeypatch.setattr("sector_group_pocket_pivot.data_gateway._load_sdk", load_sdk)
     gateway = PandaDataGateway.from_environment(
         {"PANDA_DATA_USERNAME": "user", "PANDA_DATA_PASSWORD": "secret"}
     )
     assert loaded is True
+    assert token_calls == [{"username": "user", "password": "secret"}]
     assert gateway is not None
+
+
+def test_sdk_initialization_error_has_no_chained_credential_exception(monkeypatch: pytest.MonkeyPatch) -> None:
+    class BrokenSDK:
+        def init_token(self, **kwargs: str) -> None:
+            raise RuntimeError(f"login failed for {kwargs['password']}")
+
+    monkeypatch.setattr("sector_group_pocket_pivot.data_gateway._load_sdk", lambda: BrokenSDK())
+    with pytest.raises(GatewayError) as error:
+        PandaDataGateway.from_environment(
+            {"PANDA_DATA_USERNAME": "user", "PANDA_DATA_PASSWORD": "secret"}
+        )
+    assert error.value.__cause__ is None
+    assert error.value.__context__ is not None
+    assert "secret" not in str(error.value)
 
 
 def test_daily_requests_both_price_modes() -> None:
@@ -79,9 +102,35 @@ def test_documented_interfaces_preserve_responses() -> None:
     assert gateway.trade_list("20260131")["interface"] == "get_trade_list"
     assert gateway.stock_detail(["000001.SZ"])["interface"] == "get_stock_detail"
     assert gateway.status_changes("000001.SZ", "20260101", "20260131")["interface"] == "get_stock_status_change"
-    assert gateway.industry_constituents("20260101", "20260131")["interface"] == "get_industry_constituents"
-    assert gateway.industry_detail()["interface"] == "get_industry_detail"
+    assert gateway.industry_constituents(industry_code="801780", level="L2")["interface"] == "get_industry_constituents"
+    assert gateway.industry_detail(level="L2")["interface"] == "get_industry_detail"
     assert gateway.share_float(["000001.SZ"], "20260101", "20260131")["interface"] == "get_share_float"
+
+
+def test_documented_reference_call_shapes() -> None:
+    fake_sdk = FakeSDK()
+    gateway = PandaDataGateway(fake_sdk, "user", "secret")
+
+    gateway.stock_detail(["000001.SZ", "000002.SZ"])
+    gateway.industry_constituents(stock_symbol="000001.SZ", level="L2")
+    gateway.industry_detail(level="L1")
+
+    assert fake_sdk.calls[-3:] == [
+        "get_stock_detail",
+        "get_industry_constituents",
+        "get_industry_detail",
+    ]
+    assert fake_sdk.call_kwargs[-3:] == [
+        (
+            "get_stock_detail",
+            {"symbol": ["000001.SZ", "000002.SZ"], "fields": [], "status": None},
+        ),
+        (
+            "get_industry_constituents",
+            {"industry_code": None, "stock_symbol": "000001.SZ", "level": "L2", "fields": []},
+        ),
+        ("get_industry_detail", {"level": "L1", "fields": []}),
+    ]
 
 
 def test_retry_is_bounded_for_transport_failure() -> None:
