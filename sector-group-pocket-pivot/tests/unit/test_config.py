@@ -9,7 +9,11 @@ DEFAULTS = Path("sector-group-pocket-pivot/config/defaults.yml")
 
 def config_with_replacement(tmp_path: Path, old: str, new: str) -> Path:
     path = tmp_path / "config.yml"
-    path.write_text(DEFAULTS.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+    source = DEFAULTS.read_text(encoding="utf-8")
+    assert source.count(old) >= 1, f"replacement target not found: {old!r}"
+    updated = source.replace(old, new, 1)
+    assert updated != source and new in updated, f"replacement was not applied: {new!r}"
+    path.write_text(updated, encoding="utf-8")
     return path
 
 
@@ -25,13 +29,10 @@ def test_defaults_encode_approved_contract() -> None:
 
 
 def test_invalid_weights_are_rejected(tmp_path: Path) -> None:
-    path = tmp_path / "bad.yml"
-    path.write_text(
-        DEFAULTS.read_text(encoding="utf-8").replace(
-            "quality_weights: [0.30, 0.25, 0.20, 0.15, 0.10]",
-            "quality_weights: [0.30, bad, 0.20, 0.15, 0.10]",
-        ),
-        encoding="utf-8",
+    path = config_with_replacement(
+        tmp_path,
+        "quality_weights: [0.30, 0.25, 0.20, 0.15, 0.10]",
+        "quality_weights: [0.30, bad, 0.20, 0.15, 0.10]",
     )
     with pytest.raises(ConfigurationError):
         load_config(path)
@@ -69,6 +70,23 @@ def test_malformed_nested_weights_raise_configuration_error(tmp_path: Path, bad_
 )
 def test_invalid_rule_values_are_rejected(tmp_path: Path, old: str, new: str) -> None:
     path = config_with_replacement(tmp_path, old, new)
+    with pytest.raises(ConfigurationError):
+        load_config(path)
+
+
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        "windows: [40, 40, 20, 15]",
+        "windows: [40, 30, 30, 15]",
+        "windows: [40, 30, 20, 20]",
+        "windows: [40, 30, 20, -1]",
+    ],
+)
+def test_windows_must_be_positive_and_strictly_decreasing(
+    tmp_path: Path, replacement: str
+) -> None:
+    path = config_with_replacement(tmp_path, "windows: [40, 30, 20, 15]", replacement)
     with pytest.raises(ConfigurationError):
         load_config(path)
 

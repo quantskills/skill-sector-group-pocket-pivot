@@ -140,3 +140,38 @@ Results: `All checks passed!`; no whitespace errors.
 - Rechecked malformed weights, duplicate/out-of-range/malformed nodes, bool windows, and zero windows through `pytest.raises(ConfigurationError)` assertions.
 - No unrelated task files changed.
 - The defaults completeness concern remains open because the brief does not provide a machine-checkable exhaustive field list; the implementation does not claim otherwise.
+
+## Review fix round 2/5
+
+### Changes
+
+- Repaired `config_with_replacement` in `tests/unit/test_config.py` to assert that each replacement target exists and that the replacement is actually applied; it performs one controlled replacement.
+- Routed the malformed-weight test through the repaired helper as well.
+- Added direct invalid-window tests for duplicate windows, non-decreasing windows, and negative windows, alongside the existing zero and boolean cases.
+- Production implementation was unchanged in this round.
+
+### Focused verification
+
+Command:
+
+```text
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run pytest sector-group-pocket-pivot/tests/unit/test_config.py sector-group-pocket-pivot/tests/unit/test_models.py -v
+```
+
+Output:
+
+```text
+============================= test session starts ==============================
+collected 35 items
+...
+============================== 35 passed in 0.84s ==============================
+```
+
+The passing set includes all config validation paths, the repaired replacement assertions, four direct invalid-window cases, and the model immutability/enum tests.
+
+### Self-review and concerns
+
+- Confirmed no production implementation file changed in round 2/5.
+- Confirmed the helper cannot silently pass when a replacement target is absent or unchanged.
+- Confirmed the requested negative, duplicate, and non-decreasing window cases are explicit test parameters.
+- No new concerns; the defaults completeness limitation documented in round 1/5 remains unverifiable from the brief.
