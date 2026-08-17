@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 
@@ -36,12 +36,20 @@ class SectorState(str, Enum):
 
 @dataclass(frozen=True)
 class BaseResult:
-    window: int
+    window: int | None
     base_high: float
     base_low: float
     base_range: float
     contraction_conditions: int
     normalized_slope: float
+    valid: bool = False
+    end_date: object | None = None
+    diagnostics: dict[str, object] = field(default_factory=dict)
+    validity_reasons: tuple[str, ...] = ()
+
+    @property
+    def length(self) -> int | None:
+        return self.window
 
 
 @dataclass(frozen=True)

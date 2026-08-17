@@ -1,0 +1,85 @@
+from pathlib import Path
+
+import pandas as pd
+import pytest
+from sector_group_pocket_pivot.bases import evaluate_candidate, find_longest_base
+from sector_group_pocket_pivot.config import load_config
+
+FIXTURE = Path(__file__).parents[1] / "fixtures" / "base_cases.csv"
+DEFAULTS = Path(__file__).parents[2] / "config" / "defaults.yml"
+
+
+@pytest.fixture
+def defaults_path() -> Path:
+    return DEFAULTS
+
+
+def load_case(case: str) -> pd.DataFrame:
+    frame = pd.read_csv(FIXTURE, parse_dates=["date"])
+    return frame.loc[frame["case"] == case].drop(columns="case").reset_index(drop=True)
+
+
+@pytest.fixture
+def base_panel() -> pd.DataFrame:
+    return load_case("valid_40")
+
+
+@pytest.fixture
+def base_panel_15() -> pd.DataFrame:
+    return load_case("valid_15")
+
+
+def test_selects_longest_valid_window(base_panel: pd.DataFrame, defaults_path: Path) -> None:
+    result = find_longest_base(base_panel, base_panel["date"].max(), load_config(defaults_path).base)
+    assert result.valid is True
+    assert result.length == 40
+    assert result.end_date < base_panel["date"].max()
+
+
+def test_odd_window_excludes_middle_only_from_half_comparison(
+    base_panel_15: pd.DataFrame, defaults_path: Path
+) -> None:
+    result = find_longest_base(
+        base_panel_15, base_panel_15["date"].max(), load_config(defaults_path).base
+    )
+    assert result.diagnostics["front_count"] == 7
+    assert result.diagnostics["back_count"] == 7
+    assert result.diagnostics["base_count"] == 15
+
+
+def test_no_base_keeps_all_candidate_reasons() -> None:
+    panel = load_case("no_base")
+    result = find_longest_base(panel, panel["date"].max(), load_config(DEFAULTS).base)
+    assert result.valid is False
+    assert result.length is None
+    assert result.validity_reasons
+    assert result.diagnostics["candidates"]
+
+
+@pytest.mark.parametrize(
+    "case, expected_reason",
+    [
+        ("zero_denominator", "ZERO_DENOMINATOR"),
+        ("missing_row", "INSUFFICIENT_COVERAGE"),
+        ("accelerating", "THREE_RETURN_LIMIT"),
+        ("downtrend", "MA20_SLOPE"),
+    ],
+)
+def test_edge_case_records_specific_reason(case: str, expected_reason: str) -> None:
+    panel = load_case(case)
+    rules = load_config(DEFAULTS).base
+    result = find_longest_base(panel, panel["date"].max(), rules)
+    if case == "zero_denominator":
+        assert result.valid is True
+        assert result.diagnostics["volatility_ratio"] == 1.0
+    else:
+        candidate = evaluate_candidate(panel, panel["date"].max(), 40, rules)
+        assert expected_reason in candidate.validity_reasons
+
+
+def test_evaluate_candidate_uses_only_rows_before_analysis_date() -> None:
+    panel = load_case("valid_40")
+    analysis_date = panel["date"].max()
+    result = evaluate_candidate(panel, analysis_date, 40, load_config(DEFAULTS).base)
+    assert result.end_date == panel["date"].iloc[-2]
+    assert result.diagnostics["analysis_date"] == analysis_date
