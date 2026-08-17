@@ -68,3 +68,10 @@ industry minimum rather than claiming 30 distinct industries.
 Focused regression coverage: `9 passed` for the manual-validation unit tests,
 including incomplete gating, reviewed-only agreement, string CSV booleans, and
 template/provenance output.
+
+## Round 2 fix
+
+Fixed `sample_validation.py` overall-status precedence so any supplied review
+with status `INCOMPLETE` remains `INCOMPLETE` even when the other review passes
+or fails. Added a regression using one incomplete stock review file and one
+valid industry review file; the focused suite now reports `10 passed`.

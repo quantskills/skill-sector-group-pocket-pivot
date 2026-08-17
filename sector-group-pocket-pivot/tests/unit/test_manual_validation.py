@@ -158,3 +158,34 @@ def test_sample_validation_script_writes_templates_and_honest_status(tmp_path: P
     assert status["data_version"] == "panda-data-v1"
     assert status["industry_distinct_count"] == 3
     assert "NOT_RUN" in (tmp_path / "ANALYSIS_REPORT.md").read_text(encoding="utf-8")
+
+
+def test_sample_validation_overall_status_prioritizes_incomplete_review(tmp_path: Path) -> None:
+    spec = Path(__file__).parents[1] / "fixtures" / "manual_validation" / "sample_fixture.json"
+    generated = tmp_path / "generated"
+    assert sample_validation_main(["--spec", str(spec), "--output-dir", str(generated)]) == 0
+
+    industry_review = pd.read_csv(generated / "industry_review_template.csv")
+    industry_review["reviewed"] = True
+    industry_review["matches"] = True
+    industry_review_path = tmp_path / "industry_review.csv"
+    industry_review.to_csv(industry_review_path, index=False)
+
+    status_dir = tmp_path / "with_reviews"
+    assert sample_validation_main(
+        [
+            "--spec",
+            str(spec),
+            "--output-dir",
+            str(status_dir),
+            "--review-file",
+            str(generated / "stock_review_template.csv"),
+            "--industry-review-file",
+            str(industry_review_path),
+        ]
+    ) == 0
+
+    status = json.loads((status_dir / "status.json").read_text(encoding="utf-8"))
+    assert status["stock_review_status"] == "INCOMPLETE"
+    assert status["industry_review_status"] == "PASS"
+    assert status["agreement_status"] == "INCOMPLETE"
