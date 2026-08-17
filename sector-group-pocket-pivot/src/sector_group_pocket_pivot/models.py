@@ -137,3 +137,13 @@ class SectorResult:
     fisher_pvalue: float | None = None
     median_quality: float | None = None
     strength_score: float | None = None
+    rate_multiple: float | None = None
+    rate_multiple_infinite: bool = False
+    group_zscore: float | None = None
+    three_day_sector_unique: int = 0
+    three_day_outside_unique: int = 0
+    three_day_coverage: float | None = None
+    new_1: int = 0
+    new_2: int = 0
+    new_3: int = 0
+    liquidity_leader_proxy: bool = False
