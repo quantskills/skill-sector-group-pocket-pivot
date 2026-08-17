@@ -22,3 +22,29 @@ Implemented ex-sector group statistics and sector-state classification on `main`
 ## Commit
 
 `feat: classify sector pocket pivot resonance`
+
+## Fix round 1
+
+Addressed review findings:
+
+- Fixed-date membership inputs now use `None` for omission, so an explicit empty `set()` remains empty and cannot fall back to the legacy eligible count.
+- Added per-signal-day sector and outside eligibility sets to `SectorContext`. Three-day signals are intersected with the eligibility set for their own signal date before current-date membership filtering. Non-empty signal sets without matching eligibility input, or eligibility tuples with the wrong three-day shape, raise `ValueError`.
+- Added regressions for explicit empty fixed-date membership, signal-date eligibility counterexample, and missing signal-date eligibility validation.
+
+### Verification
+
+```text
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run pytest sector-group-pocket-pivot/tests/unit/test_statistics.py sector-group-pocket-pivot/tests/unit/test_sectors.py sector-group-pocket-pivot/tests/unit/test_eligibility.py sector-group-pocket-pivot/tests/integration/test_membership_causality.py -v
+21 passed in 3.14s
+
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run pytest -q
+119 passed in 4.67s
+
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run ruff check sector-group-pocket-pivot/src sector-group-pocket-pivot/tests
+All checks passed!
+
+UV_CACHE_DIR=/tmp/pandaaiquant-uv-cache uv run mypy --python-version 3.12 sector-group-pocket-pivot/src/sector_group_pocket_pivot/sectors.py sector-group-pocket-pivot/src/sector_group_pocket_pivot/statistics.py
+Success: no issues found in 2 source files
+```
+
+The repository-wide mypy command remains blocked by pre-existing typing errors in other modules (50 errors across `models.py`, `scoring.py`, `eligibility.py`, `pivots.py`, and `bases.py`); the changed module and its direct statistics dependency type-check cleanly.

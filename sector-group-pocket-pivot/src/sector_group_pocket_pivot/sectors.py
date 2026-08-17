@@ -1,7 +1,7 @@
 """Daily resonance and three-day diffusion state classification."""
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from statistics import median
 
 from .models import SectorResult, SectorState
@@ -18,8 +18,10 @@ class SectorContext:
     signal_qualities: tuple[float, ...] = ()
     three_day_sector_sets: tuple[Iterable[str], Iterable[str], Iterable[str]] = ((), (), ())
     three_day_outside_sets: tuple[Iterable[str], Iterable[str], Iterable[str]] = ((), (), ())
-    current_sector_members: set[str] = field(default_factory=set)
-    current_outside_members: set[str] = field(default_factory=set)
+    current_sector_members: set[str] | None = None
+    current_outside_members: set[str] | None = None
+    three_day_sector_signal_eligible_sets: tuple[Iterable[str], Iterable[str], Iterable[str]] | None = None
+    three_day_outside_signal_eligible_sets: tuple[Iterable[str], Iterable[str], Iterable[str]] | None = None
     three_day_signal_qualities: Mapping[str, float] = None  # type: ignore[assignment]
     leader_proxy: bool = False
     liquidity_leader_proxy: bool | None = None
@@ -32,6 +34,15 @@ class SectorContext:
             object.__setattr__(self, "three_day_signal_qualities", {})
         if self.liquidity_leader_proxy is not None:
             object.__setattr__(self, "leader_proxy", self.liquidity_leader_proxy)
+        for name, signals, eligible in (
+            ("sector", self.three_day_sector_sets, self.three_day_sector_signal_eligible_sets),
+            ("outside", self.three_day_outside_sets, self.three_day_outside_signal_eligible_sets),
+        ):
+            if eligible is None:
+                if any(signals):
+                    raise ValueError(f"three-day {name} signal eligibility is required")
+            elif len(eligible) != 3:
+                raise ValueError(f"three-day {name} signal eligibility must contain three sets")
 
 
 def _median(values: Iterable[float]) -> float | None:
@@ -42,11 +53,21 @@ def _median(values: Iterable[float]) -> float | None:
 def _three_day_sets(context: SectorContext) -> tuple[set[str], set[str], set[str], set[str], set[str], set[str]]:
     s1, s2, s3 = (set(day) for day in context.three_day_sector_sets)
     o1, o2, o3 = (set(day) for day in context.three_day_outside_sets)
-    if context.current_sector_members:
+    if context.three_day_sector_signal_eligible_sets is not None:
+        e1, e2, e3 = (set(day) for day in context.three_day_sector_signal_eligible_sets)
+        s1 &= e1
+        s2 &= e2
+        s3 &= e3
+    if context.three_day_outside_signal_eligible_sets is not None:
+        e1, e2, e3 = (set(day) for day in context.three_day_outside_signal_eligible_sets)
+        o1 &= e1
+        o2 &= e2
+        o3 &= e3
+    if context.current_sector_members is not None:
         s1 &= context.current_sector_members
         s2 &= context.current_sector_members
         s3 &= context.current_sector_members
-    if context.current_outside_members:
+    if context.current_outside_members is not None:
         o1 &= context.current_outside_members
         o2 &= context.current_outside_members
         o3 &= context.current_outside_members
@@ -72,8 +93,16 @@ def _diffusion(context: SectorContext) -> tuple[bool, GroupStatistics, tuple[int
     sector_unique = s1 | s2 | s3
     outside_unique = o1 | o2 | o3
     new_counts = (len(s1), len(s2 - s1), len(s3 - s1 - s2))
-    sector_eligible = len(context.current_sector_members) or context.sector_eligible
-    outside_eligible = len(context.current_outside_members) or (context.all_eligible - context.sector_eligible)
+    sector_eligible = (
+        len(context.current_sector_members)
+        if context.current_sector_members is not None
+        else context.sector_eligible
+    )
+    outside_eligible = (
+        len(context.current_outside_members)
+        if context.current_outside_members is not None
+        else (context.all_eligible - context.sector_eligible)
+    )
     stats = group_statistics(
         sector_signals=len(sector_unique),
         sector_eligible=sector_eligible,

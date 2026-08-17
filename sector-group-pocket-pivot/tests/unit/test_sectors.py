@@ -1,3 +1,4 @@
+import pytest
 from sector_group_pocket_pivot.models import SectorState
 from sector_group_pocket_pivot.sectors import SectorContext, classify_sector
 
@@ -14,6 +15,8 @@ def _context(**overrides: object) -> SectorContext:
         "three_day_outside_sets": ({"x"}, {"y"}, {"z"}),
         "current_sector_members": {"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"},
         "current_outside_members": set(range(90)),
+        "three_day_sector_signal_eligible_sets": ({"a", "b"}, {"b", "c"}, {"d", "e"}),
+        "three_day_outside_signal_eligible_sets": ({"x"}, {"y"}, {"z"}),
         "three_day_signal_qualities": {"a": 70.0, "b": 70.0, "c": 70.0, "d": 70.0, "e": 70.0},
     }
     values.update(overrides)
@@ -55,3 +58,39 @@ def test_leader_proxy_is_not_confirmed_for_two_high_quality_signals() -> None:
     assert result.state is SectorState.LEADER_ISOLATED
     assert result.liquidity_leader_proxy is True
 
+
+def test_explicit_empty_analysis_date_membership_is_not_omitted() -> None:
+    result = classify_sector(
+        _context(
+            sector_signals=0,
+            all_signals=0,
+            current_sector_members=set(),
+            three_day_sector_sets=({"a", "b"}, set(), set()),
+            three_day_sector_signal_eligible_sets=({"a", "b"}, set(), set()),
+        )
+    )
+    assert result.state is SectorState.NO_SIGNAL
+    assert result.three_day_sector_unique == 0
+    assert result.three_day_coverage == 0.0
+
+
+def test_three_day_signals_require_signal_date_eligibility() -> None:
+    result = classify_sector(
+        _context(
+            sector_signals=0,
+            all_signals=0,
+            three_day_sector_sets=({"a", "b"}, {"c"}, {"d"}),
+            three_day_sector_signal_eligible_sets=({"b"}, {"c"}, {"d"}),
+        )
+    )
+    assert result.state is not SectorState.THREE_DAY_DIFFUSION
+    assert result.three_day_sector_unique == 3
+
+
+def test_three_day_signals_without_eligibility_are_rejected() -> None:
+    values = {
+        "three_day_sector_sets": ({"a"}, set(), set()),
+        "three_day_sector_signal_eligible_sets": None,
+    }
+    with pytest.raises(ValueError, match="signal eligibility"):
+        SectorContext(**{**_context().__dict__, **values})
