@@ -126,3 +126,43 @@ clean
 The first attempted `uv run` without an isolated cache was blocked by sandbox
 permissions on `/Users/dmiwu/.cache/uv`; rerunning with the task-local
 `UV_CACHE_DIR` completed successfully.
+
+## Fix round 2
+
+Review finding addressed on 2026-08-17:
+
+- Multi-day returns now require every expected close in the full lookback window
+  (`days + 1` positions) to be finite. A missing interior expected date therefore
+  invalidates the affected five-day return and skips affected three-day returns;
+  no return bridges across a missing position.
+- Added `five_return_count` and `three_return_count` diagnostics for auditable
+  positional coverage of the multi-day calculations.
+- Added a regression with one interior missing expected position while OHLC
+  coverage remains 97.5% (>90%). It verifies the latest five-day return is `NaN`
+  and that only 33 complete three-day returns remain.
+
+## Fix-round verification
+
+Commands were run from the Git root:
+
+```text
+UV_CACHE_DIR=/tmp/pandaaiquant-task5-uv-cache uv run --with-editable . pytest -q
+62 passed in 3.05s
+
+UV_CACHE_DIR=/tmp/pandaaiquant-task5-uv-cache uv run pytest \
+  sector-group-pocket-pivot/tests/unit/test_bases.py -q
+13 passed in 2.41s
+
+UV_CACHE_DIR=/tmp/pandaaiquant-task5-uv-cache PYTHONPATH=sector-group-pocket-pivot/src \
+  uv run coverage run --source=sector-group-pocket-pivot/src -m pytest -q
+61 passed, 1 package-metadata environment failure; coverage report: 94% total,
+96% for bases.py. The clean editable full-suite run above passes all 62 tests.
+
+UV_CACHE_DIR=/tmp/pandaaiquant-task5-uv-cache uv run ruff check \
+  sector-group-pocket-pivot/src/sector_group_pocket_pivot/bases.py \
+  sector-group-pocket-pivot/tests/unit/test_bases.py
+All checks passed!
+
+git diff --check
+clean
+```

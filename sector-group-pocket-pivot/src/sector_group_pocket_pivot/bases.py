@@ -26,6 +26,18 @@ def _safe_std(values: pd.Series) -> float:
     return float(values.std(ddof=1))
 
 
+def _multi_day_returns(close: pd.Series, days: int) -> pd.Series:
+    finite_close = close.notna() & np.isfinite(close)
+    complete_window = (
+        finite_close.astype(int)
+        .rolling(days + 1, min_periods=days + 1)
+        .sum()
+        .eq(days + 1)
+    )
+    returns = close.div(close.shift(days)).sub(1.0)
+    return returns.where(complete_window)
+
+
 def _market_dates(
     history: pd.DataFrame,
     analysis_date: pd.Timestamp,
@@ -134,9 +146,9 @@ def evaluate_candidate(
     candidate_ma20 = ma20.iloc[-window:]
     slope = float(np.polyfit(np.arange(len(candidate_ma20)), candidate_ma20.to_numpy(float), 1)[0]) if len(candidate_ma20) >= 2 else 0.0
     normalized_slope = _ratio(slope, float(candidate_ma20.mean()))
-    five_return_series = close.div(close.shift(5)).sub(1.0).dropna()
-    five_return = float(five_return_series.iloc[-1]) if not five_return_series.empty else float("nan")
-    three_return_series = close.div(close.shift(3)).sub(1.0).dropna()
+    five_return_series = _multi_day_returns(close, 5)
+    five_return = float(five_return_series.iloc[-1]) if pd.notna(five_return_series.iloc[-1]) else float("nan")
+    three_return_series = _multi_day_returns(close, 3).dropna()
     three_returns = three_return_series.to_numpy(float)
     max_three_return = float(np.max(three_returns)) if len(three_returns) else float("nan")
 
@@ -192,7 +204,9 @@ def evaluate_candidate(
         "contraction_flags": contraction_flags,
         "normalized_slope": normalized_slope,
         "five_return": five_return,
+        "five_return_count": int(five_return_series.notna().sum()),
         "three_returns": three_returns.tolist(),
+        "three_return_count": len(three_returns),
         "max_three_return": max_three_return,
         "reasons": tuple(reasons),
         "end_date": candidate.index[-1],

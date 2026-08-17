@@ -116,6 +116,22 @@ def test_missing_expected_date_is_not_compressed_into_a_return() -> None:
     assert result.diagnostics["return_count"] == 12
 
 
+def test_missing_interior_position_invalidates_multiday_returns() -> None:
+    panel = load_case("valid_40").loc[lambda frame: frame["date"] != "2026-03-10"]
+    expected_dates = pd.date_range("2026-02-01", periods=41, freq="D")
+    result = evaluate_candidate(
+        panel,
+        "2026-03-14",
+        40,
+        load_config(DEFAULTS).base,
+        expected_market_dates=expected_dates,
+    )
+
+    assert result.diagnostics["ohlc_count"] / result.diagnostics["base_count"] > 0.90
+    assert pd.isna(result.diagnostics["five_return"])
+    assert result.diagnostics["three_return_count"] == 33
+
+
 def test_without_expected_dates_uses_observed_dates_not_daily_calendar() -> None:
     panel = load_case("valid_40").drop(index=10).reset_index(drop=True)
     result = evaluate_candidate(panel, "2026-03-14", 41, load_config(DEFAULTS).base)
