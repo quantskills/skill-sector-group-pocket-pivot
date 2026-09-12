@@ -16,12 +16,13 @@ from .config import load_config
 from .data_gateway import PandaDataGateway
 from .errors import GatewayError, PublicationError
 from .event_study import EventStudyContext, evaluate_event
-from .pipeline import run_scan
+from .pipeline import _DEFAULT_BAR_HISTORY_DAYS, RangeCache, run_scan
 from .publication import publish_scan, validate_publication
 from .reporting import build_sector_summary, render_markdown
 
 _ROOT = Path(__file__).parents[2]
 _DEFAULT_CONFIG = _ROOT / "config" / "defaults.yml"
+_DEFAULT_OUTPUT = _ROOT.parent / "sector-group-pocket-pivot-production"
 _CANONICAL = (
     "calendar",
     "trade_list",
@@ -53,7 +54,7 @@ def _range_calendar_dates(calendar: pd.DataFrame, start: str, end: str) -> list[
     column = "nature_date" if "nature_date" in calendar.columns else "date"
     if column not in calendar.columns:
         raise ValueError("calendar must contain nature_date or date")
-    dates = pd.to_datetime(calendar[column], errors="coerce")
+    dates = pd.to_datetime(calendar[column], format="%Y%m%d", errors="coerce")
     if dates.isna().any():
         raise ValueError("calendar contains invalid dates")
     if "is_trade" in calendar.columns:
@@ -92,7 +93,7 @@ def _scan_parser(subparsers: Any) -> argparse.ArgumentParser:
     parser.add_argument("--end-date", type=_date)
     parser.add_argument("--industry")
     parser.add_argument("--config", type=Path, default=_DEFAULT_CONFIG)
-    parser.add_argument("--output", type=Path, default=Path("sector-group-pocket-pivot-production"))
+    parser.add_argument("--output", type=Path, default=_DEFAULT_OUTPUT)
     parser.add_argument("--offline-fixture", type=Path)
     parser.add_argument("--online", action="store_true")
     return parser
@@ -122,6 +123,53 @@ def _scan(args: argparse.Namespace) -> int:
         )
     if not dates:
         raise ValueError("date range contains no fixture trading dates")
+    # 多日在线扫描：一次性拉取全量数据，后续按日期切片复用
+    if len(dates) > 1 and not isinstance(gateway, FixtureGateway):
+        first_point = pd.Timestamp(dates[0])
+        last_point = pd.Timestamp(dates[-1])
+        history_start = (first_point - pd.Timedelta(days=_DEFAULT_BAR_HISTORY_DAYS)).strftime("%Y%m%d")
+        range_end = last_point.strftime("%Y%m%d")
+
+        calendar_full = pd.DataFrame(gateway.trade_calendar(history_start, range_end))
+        trade_list_frames = [pd.DataFrame(gateway.trade_list(d)) for d in dates]
+        trade_list_full = pd.concat(trade_list_frames, ignore_index=True)
+        symbol_col = "symbol" if "symbol" in trade_list_full.columns else "stock_symbol"
+        symbols_all = sorted(
+            trade_list_full[symbol_col].dropna().astype(str).unique().tolist()
+        )
+        details_full = pd.DataFrame(gateway.stock_detail(symbols_all))
+        statuses_full = pd.DataFrame(
+            gateway.status_changes(symbols_all, history_start, range_end)
+        )
+        memberships_full = pd.DataFrame(gateway.industry_constituents(level="L2"))
+        raw_full, adjusted_full = gateway.stock_bars(symbols_all, history_start, range_end)
+
+        gateway = RangeCache(
+            calendar=calendar_full,
+            trade_list=trade_list_full,
+            details=details_full,
+            status_changes=statuses_full,
+            memberships=memberships_full,
+            raw_bars=pd.DataFrame(raw_full),
+            adjusted_bars=pd.DataFrame(adjusted_full),
+        )
+    # Build symbol→name lookup from details (used to enrich stock_signals)
+    _details_df: pd.DataFrame | None = None
+    if hasattr(gateway, "details") and isinstance(gateway.details, pd.DataFrame):
+        _details_df = gateway.details
+    elif hasattr(gateway, "scan_inputs"):
+        try:
+            _details_df = pd.DataFrame(gateway.scan_inputs(dates[0]).get("details", []))
+        except Exception:  # noqa: BLE001 - optional name enrichment must not abort a scan.
+            _details_df = None
+    _symbol_name: dict[str, str] = {}
+    if _details_df is not None and "name" in _details_df.columns:
+        sym_col = "symbol" if "symbol" in _details_df.columns else "stock_symbol"
+        if sym_col in _details_df.columns:
+            _symbol_name = dict(
+                zip(_details_df[sym_col].astype(str), _details_df["name"].astype(str))
+            )
+
     for analysis_date in dates:
         result = run_scan(analysis_date, gateway=gateway, config=config)
         if args.industry:
@@ -131,7 +179,26 @@ def _scan(args: argparse.Namespace) -> int:
                     item for item in result.sectors if item.industry_code == args.industry
                 ),
             )
-        summary = build_sector_summary(result)
+        # Collect strict-pivot symbols per sector for report enrichment
+        strict_by_sector: dict[str, list[dict[str, str]]] = {}
+        memberships_df = (
+            gateway.memberships if hasattr(gateway, "memberships") and isinstance(gateway.memberships, pd.DataFrame)
+            else pd.DataFrame()
+        )
+        if not memberships_df.empty:
+            sym_col = "stock_symbol" if "stock_symbol" in memberships_df.columns else "symbol"
+            code_col = "l2_code" if "l2_code" in memberships_df.columns else None
+            if sym_col in memberships_df.columns and code_col:
+                sym_to_sector = dict(zip(memberships_df[sym_col].astype(str), memberships_df[code_col].astype(str)))
+                for p in result.pivots:
+                    if p.is_strict:
+                        code = sym_to_sector.get(p.symbol, "")
+                        if code:
+                            strict_by_sector.setdefault(code, []).append({
+                                "symbol": p.symbol,
+                                "name": _symbol_name.get(p.symbol, ""),
+                            })
+        summary = build_sector_summary(result, strict_by_sector=strict_by_sector)
         artifacts: dict[str, bytes] = {
             "sector_summary.json": json.dumps(
                 summary, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":")
@@ -145,6 +212,7 @@ def _scan(args: argparse.Namespace) -> int:
                     [
                         {
                             "symbol": p.symbol,
+                            "name": _symbol_name.get(p.symbol, ""),
                             "analysis_date": p.analysis_date,
                             "is_strict": p.is_strict,
                         }
@@ -167,15 +235,17 @@ def _scan(args: argparse.Namespace) -> int:
             ),
         }
         digest = hashlib.sha256(args.config.read_bytes()).hexdigest()
+        metadata = {
+            "analysis_date": result.analysis_date,
+            "rule_version": result.rule_version,
+            "data_version": result.data_version,
+            "configuration_digest": digest,
+        }
         publish_scan(
             artifacts,
             args.output,
-            metadata={
-                "analysis_date": result.analysis_date,
-                "rule_version": result.rule_version,
-                "data_version": result.data_version,
-                "configuration_digest": digest,
-            },
+            metadata=metadata,
+            archive_name=result.analysis_date,
         )
     print(f"published scan for {dates[-1]} to {args.output / 'latest'}")
     return 0

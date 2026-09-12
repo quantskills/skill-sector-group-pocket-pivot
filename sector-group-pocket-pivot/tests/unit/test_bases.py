@@ -7,6 +7,7 @@ from sector_group_pocket_pivot.config import load_config
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "base_cases.csv"
 DEFAULTS = Path(__file__).parents[2] / "config" / "defaults.yml"
+STRICT_DEFAULTS = Path(__file__).parents[2] / "config" / "defaults.strict.bak.yml"
 
 
 @pytest.fixture
@@ -69,7 +70,7 @@ def test_no_base_keeps_all_candidate_reasons() -> None:
 )
 def test_edge_case_records_specific_reason(case: str, expected_reason: str) -> None:
     panel = load_case(case)
-    rules = load_config(DEFAULTS).base
+    rules = load_config(STRICT_DEFAULTS).base
     result = find_longest_base(panel, panel["date"].max(), rules)
     if case == "zero_denominator":
         assert result.valid is True

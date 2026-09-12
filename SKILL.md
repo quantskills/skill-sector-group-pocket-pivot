@@ -2,12 +2,6 @@
 name: skill-sector-group-pocket-pivot
 description: Use when scanning, replaying, or validating the sector-group pocket-pivot research workflow in this repository.
 license: GPL-3.0-only
-tags: [quant, equities, sector, pocket-pivot, research]
-runtime:
-  codex: AGENTS.md
-  claude_code: CLAUDE.md
-  hermes: HERMES.md
-  openclaw: OPENCLAW.md
 metadata:
   organization: QuantSkills
   organization_url: https://github.com/quantskills
@@ -15,6 +9,8 @@ metadata:
   upstream_organization_url: https://github.com/quantskills
   repository: skill-sector-group-pocket-pivot
   repository_url: https://github.com/quantskills/skill-sector-group-pocket-pivot
+  current_repository: skill-sector_group_pocket_pivot
+  current_repository_url: https://github.com/quantskills/skill-sector_group_pocket_pivot
   recommended_repository: skill-sector-group-pocket-pivot
   recommended_repository_url: https://github.com/quantskills/skill-sector-group-pocket-pivot
   maintainer: Community-maintained by this repository
@@ -31,6 +27,11 @@ aggregating them into Shenwan Level-2 sector-group states. It supports
 deterministic offline scans and replays from declared fixtures, plus an explicit
 online validation path through the PandaData gateway when credentials and
 permission are available.
+
+The current repository name retains underscores and therefore does not follow
+the community's recommended hyphenated naming convention. The recommended name
+is recorded separately in metadata. This naming exception does not change the
+project's community, unreviewed status.
 
 ## Methodology background and adaptation
 
@@ -68,6 +69,8 @@ Validated scan artifacts are published under
 `sector-group-pocket-pivot-production/` with a manifest and checksums. Read
 production output only after manifest validation. Preserve the analysis date,
 rule version, data version, and configuration digest when citing an artifact.
+The directory name describes the publication layout and is not a claim of
+production readiness.
 
 ## Evidence and limitations
 

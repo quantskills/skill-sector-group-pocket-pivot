@@ -18,10 +18,10 @@ Run `uv run python sector-group-pocket-pivot/scripts/sample_validation.py
 --output-dir PATH` to create a deterministic review bundle from the declared
 `tests/fixtures/manual_validation/sample_fixture.json`. The default sample
 contains 20 trading days with 20 stocks per day (400 stock-day rows) and 60
-distinct industry-date combinations. The fixture has 3 distinct industries;
-30 distinct industries are not supported by its 20 stocks/day shape, so 3 is
-the exact fixture-supported industry minimum. The seed, rule version, data
-version, and data date are recorded in the fixture and generated artifacts.
+available industry-date combinations across 3 distinct industries. The review
+sample selects 30 industry-date combinations; it does not claim coverage of 30
+distinct industries. The seed, rule version, data version, and data date are
+recorded in the fixture and generated artifacts.
 
 Fill `stock_review_template.csv` and the industry template. Agreement is
 `sum(matches) / sum(reviewed)` over reviewed rows only. `PASS` requires all 400

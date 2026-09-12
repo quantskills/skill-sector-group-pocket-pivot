@@ -17,13 +17,13 @@ def config_with_replacement(tmp_path: Path, old: str, new: str) -> Path:
     return path
 
 
-def test_defaults_encode_approved_contract() -> None:
+def test_defaults_encode_active_contract() -> None:
     config = load_config(DEFAULTS)
-    assert config.rule_version == "v1.0.0"
+    assert config.rule_version == "v1.1.0-relaxed"
     assert config.data_version == "panda-data-v1"
     assert config.base.windows == (40, 30, 20, 15)
-    assert config.base.min_contraction_conditions == 2
-    assert config.pivot.min_close_location == 0.60
+    assert config.base.min_contraction_conditions == 1
+    assert config.pivot.min_close_location == 0.50
     assert config.group.min_fisher_pvalue == 0.05
     assert config.score.quality_weights == (0.30, 0.25, 0.20, 0.15, 0.10)
     assert config.score.prior_volume_nodes == ((1.2, 50.0), (1.5, 75.0), (2.0, 100.0))
@@ -58,16 +58,16 @@ def test_malformed_nested_weights_raise_configuration_error(
         ("windows: [40, 30, 20, 15]", "windows: [40, 30, 20, 0]"),
         ("windows: [40, 30, 20, 15]", "windows: [40, 30, 20, true]"),
         ("min_coverage: 0.90", "min_coverage: 1.1"),
-        ("max_range: 0.20", "max_range: 1.1"),
-        ("max_six_day_return: 0.15", "max_six_day_return: -0.1"),
-        ("max_three_day_return: 0.20", "max_three_day_return: 1.1"),
-        ("min_close_location: 0.60", "min_close_location: -0.1"),
-        ("min_return: 0.02", "min_return: 1.1"),
+        ("max_range: 0.28", "max_range: 1.1"),
+        ("max_six_day_return: 0.18", "max_six_day_return: -0.1"),
+        ("max_three_day_return: 0.22", "max_three_day_return: 1.1"),
+        ("min_close_location: 0.50", "min_close_location: -0.1"),
+        ("min_return: 0.015", "min_return: 1.1"),
         ("min_ma10_extension: 0.00", "min_ma10_extension: -0.1"),
-        ("max_ma10_extension: 0.10", "max_ma10_extension: 1.1"),
-        ("max_ma20_extension: 0.15", "max_ma20_extension: 1.1"),
-        ("max_prior_base_extension: 0.05", "max_prior_base_extension: 1.1"),
-        ("min_signal_rate: 0.15", "min_signal_rate: -0.1"),
+        ("max_ma10_extension: 0.12", "max_ma10_extension: 1.1"),
+        ("max_ma20_extension: 0.18", "max_ma20_extension: 1.1"),
+        ("max_prior_base_extension: 0.07", "max_prior_base_extension: 1.1"),
+        ("min_signal_rate: 0.10", "min_signal_rate: -0.1"),
         ("min_three_day_coverage: 0.20", "min_three_day_coverage: 1.1"),
     ],
 )
@@ -95,7 +95,7 @@ def test_windows_must_be_positive_and_strictly_decreasing(tmp_path: Path, replac
 @pytest.mark.parametrize(
     ("old", "new"),
     [
-        ("min_contraction_conditions: 2", "min_contraction_conditions: 2.5"),
+        ("min_contraction_conditions: 1", "min_contraction_conditions: 1.5"),
         ("min_members: 8", "min_members: true"),
         ("min_signals: 3", "min_signals: 3.0"),
         ("min_three_day_members: 4", "min_three_day_members: 4.0"),

@@ -1,4 +1,4 @@
-rule_version: v1.0.0
+rule_version: v1.1.0-relaxed
 data_version: panda-data-v1
 
 tolerances:
@@ -6,39 +6,43 @@ tolerances:
   price_rel: 1.0e-9
   adjustment_factor: 1.0e-6
 
+# 默认档（自 2026-08-27 起放宽）：针对 NO_VALID_BASE / WEAK_PRICE_ACTION 两大瓶颈温和放宽，
+# 并降低板块共振门槛。保留口袋支点量能核心（放量突破下跌日）不动。
+# 回测（2026-05-06~08-26，80交易日）：信号量约 1.8x，新增信号质量不劣于原信号。
+# 严格档备份见 defaults.strict.bak.yml。
 base:
   windows: [40, 30, 20, 15]
   min_coverage: 0.90
-  min_contraction_conditions: 2
-  max_range: 0.20
-  max_atr_ratio: 1.10
-  max_volatility_ratio: 1.10
-  max_intraday_range_ratio: 1.10
-  latest_range_ratio: 1.00
-  min_normalized_slope: -0.002
-  max_six_day_return: 0.15
-  max_three_day_return: 0.20
+  min_contraction_conditions: 1        # 原 2
+  max_range: 0.28                      # 原 0.20
+  max_atr_ratio: 1.20                  # 原 1.10
+  max_volatility_ratio: 1.20           # 原 1.10
+  max_intraday_range_ratio: 1.20       # 原 1.10
+  latest_range_ratio: 1.10             # 原 1.00
+  min_normalized_slope: -0.004         # 原 -0.002
+  max_six_day_return: 0.18             # 原 0.15
+  max_three_day_return: 0.22           # 原 0.20
 
 pivot:
-  min_close_location: 0.60
-  min_return: 0.02
-  atr_return_multiplier: 0.80
-  min_volume_ratio: 1.20
+  min_close_location: 0.50             # 原 0.60
+  min_return: 0.015                    # 原 0.02
+  atr_return_multiplier: 0.70          # 原 0.80
+  min_volume_ratio: 1.10               # 原 1.20（放量核心保留但放宽）
   min_signal_amount: 30000000
   min_prior_amount: 30000000
   min_ma10_extension: 0.00
-  max_ma10_extension: 0.10
-  max_ma20_extension: 0.15
-  max_prior_base_extension: 0.05
+  max_ma10_extension: 0.12             # 原 0.10
+  max_ma20_extension: 0.18             # 原 0.15
+  max_prior_base_extension: 0.07       # 原 0.05
 
 group:
   min_members: 8
   min_coverage: 0.90
   min_signals: 3
-  min_signal_rate: 0.15
-  min_market_multiple: 2.0
+  min_signal_rate: 0.10                # 原 0.15
+  min_market_multiple: 1.5             # 原 2.0
   min_fisher_pvalue: 0.05
-  min_median_quality: 65
+  min_median_quality: 60               # 原 65
   min_three_day_members: 4
   min_three_day_coverage: 0.20
   min_three_day_quality_members: 2

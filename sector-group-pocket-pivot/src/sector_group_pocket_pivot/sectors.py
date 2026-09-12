@@ -4,6 +4,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from statistics import median
 
+from .config import GroupRules
 from .models import SectorResult, SectorState
 from .statistics import GroupStatistics, group_statistics
 
@@ -80,25 +81,34 @@ def _three_day_sets(
     return s1, s2, s3, o1, o2, o3
 
 
-def _daily_resonance(stats: GroupStatistics, context: SectorContext, quality: float | None) -> bool:
+def _daily_resonance(
+    stats: GroupStatistics,
+    context: SectorContext,
+    quality: float | None,
+    rules: GroupRules,
+) -> bool:
     return (
-        stats.sector_eligible >= 8
-        and context.coverage >= 0.90
-        and stats.sector_signals >= 3
-        and stats.sector_rate >= 0.15
+        stats.sector_eligible >= rules.min_members
+        and context.coverage >= rules.min_coverage
+        and stats.sector_signals >= rules.min_signals
+        and stats.sector_rate >= rules.min_signal_rate
         and (
             stats.rate_multiple_infinite
-            or (stats.rate_multiple is not None and stats.rate_multiple >= 2.0)
+            or (
+                stats.rate_multiple is not None
+                and stats.rate_multiple >= rules.min_market_multiple
+            )
         )
         and stats.fisher_pvalue is not None
-        and stats.fisher_pvalue < 0.05
+        and stats.fisher_pvalue < rules.min_fisher_pvalue
         and quality is not None
-        and quality >= 65.0
+        and quality >= rules.min_median_quality
     )
 
 
 def _diffusion(
     context: SectorContext,
+    rules: GroupRules,
 ) -> tuple[bool, GroupStatistics, tuple[int, int, int], int, int]:
     s1, s2, s3, o1, o2, o3 = _three_day_sets(context)
     sector_unique = s1 | s2 | s3
@@ -121,28 +131,38 @@ def _diffusion(
         all_eligible=sector_eligible + outside_eligible,
     )
     quality_members = sum(
-        value >= 65.0
+        value >= rules.min_median_quality
         for symbol, value in context.three_day_signal_qualities.items()
         if symbol in sector_unique
     )
     if not context.three_day_signal_qualities:
-        quality_members = sum(value >= 65.0 for value in context.signal_qualities)
+        quality_members = sum(
+            value >= rules.min_median_quality for value in context.signal_qualities
+        )
     passes = (
-        len(sector_unique) >= 4 and len(sector_unique) / sector_eligible >= 0.20
+        len(sector_unique) >= rules.min_three_day_members
+        and len(sector_unique) / sector_eligible >= rules.min_three_day_coverage
         if sector_eligible
         else False
     )
     passes = passes and not (new_counts[1] < new_counts[0] and new_counts[2] < new_counts[1])
     passes = passes and (
         stats.rate_multiple_infinite
-        or (stats.rate_multiple is not None and stats.rate_multiple >= 2.0)
+        or (
+            stats.rate_multiple is not None
+            and stats.rate_multiple >= rules.min_market_multiple
+        )
     )
-    passes = passes and stats.fisher_pvalue is not None and stats.fisher_pvalue < 0.05
-    passes = passes and quality_members >= 2
+    passes = (
+        passes
+        and stats.fisher_pvalue is not None
+        and stats.fisher_pvalue < rules.min_fisher_pvalue
+    )
+    passes = passes and quality_members >= rules.min_three_day_quality_members
     return passes, stats, new_counts, len(sector_unique), len(outside_unique)
 
 
-def classify_sector(context: SectorContext) -> SectorResult:
+def classify_sector(context: SectorContext, *, rules: GroupRules) -> SectorResult:
     """Apply the approved state priority and return explainable diagnostics."""
     stats = group_statistics(
         sector_signals=context.sector_signals,
@@ -151,9 +171,11 @@ def classify_sector(context: SectorContext) -> SectorResult:
         all_eligible=context.all_eligible,
     )
     quality = _median(context.signal_qualities)
-    diffusion, _three_stats, new_counts, sector_unique, outside_unique = _diffusion(context)
-    insufficient = context.sector_eligible < 8 or context.coverage < 0.90
-    daily = _daily_resonance(stats, context, quality)
+    diffusion, _three_stats, new_counts, sector_unique, outside_unique = _diffusion(context, rules)
+    insufficient = (
+        context.sector_eligible < rules.min_members or context.coverage < rules.min_coverage
+    )
+    daily = _daily_resonance(stats, context, quality, rules)
     has_signal = stats.sector_signals > 0 or sector_unique > 0
     leader = (
         1 <= stats.sector_signals <= 2

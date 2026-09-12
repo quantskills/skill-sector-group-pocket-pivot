@@ -6,9 +6,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
-from .bases import find_longest_base
+from .bases import StockArrays, find_longest_base_np
 from .config import RuleConfig
 from .eligibility import active_l2_memberships, eligible_symbols, eligible_symbols_on_date
 from .indicators import add_indicators
@@ -17,6 +18,8 @@ from .normalization import align_bars, corporate_action_mismatch_symbols, normal
 from .pivots import detect_pocket_pivot
 from .scoring import score_pivot
 from .sectors import SectorContext, classify_sector
+
+_DEFAULT_BAR_HISTORY_DAYS: int = 420
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,51 @@ def _frame(value: Any, name: str) -> pd.DataFrame:
         raise TypeError(f"{name} must be tabular") from exc
 
 
+@dataclass(frozen=True)
+class RangeCache:
+    """Holds one full data pull for a date range; serves scan_inputs by slicing in memory."""
+
+    calendar: pd.DataFrame
+    trade_list: pd.DataFrame
+    details: pd.DataFrame
+    status_changes: pd.DataFrame
+    memberships: pd.DataFrame
+    raw_bars: pd.DataFrame
+    adjusted_bars: pd.DataFrame
+    bar_history_days: int = _DEFAULT_BAR_HISTORY_DAYS
+
+    def scan_inputs(self, analysis_date: str) -> dict[str, pd.DataFrame]:
+        if self.raw_bars.empty or "date" not in self.raw_bars.columns:
+            raise ValueError("RangeCache.raw_bars must be a non-empty DataFrame with a 'date' column")
+        if self.adjusted_bars.empty or "date" not in self.adjusted_bars.columns:
+            raise ValueError("RangeCache.adjusted_bars must be a non-empty DataFrame with a 'date' column")
+        point = pd.Timestamp(analysis_date).normalize()
+        start = point - pd.Timedelta(days=self.bar_history_days)
+
+        tl = self.trade_list.copy()
+        date_col = "date" if "date" in tl.columns else "trade_date"
+        tl_dates = pd.to_datetime(tl[date_col], errors="coerce").dt.normalize()
+        trade_list = tl.loc[tl_dates.eq(point)].copy()
+
+        raw = self.raw_bars.copy()
+        raw_dates = pd.to_datetime(raw["date"], errors="coerce").dt.normalize()
+        raw = raw.loc[raw_dates.ge(start) & raw_dates.le(point)].copy()
+
+        adj = self.adjusted_bars.copy()
+        adj_dates = pd.to_datetime(adj["date"], errors="coerce").dt.normalize()
+        adj = adj.loc[adj_dates.ge(start) & adj_dates.le(point)].copy()
+
+        return {
+            "calendar": self.calendar,
+            "trade_list": trade_list,
+            "details": self.details,
+            "status_changes": self.status_changes,
+            "memberships": self.memberships,
+            "raw_bars": raw,
+            "adjusted_bars": adj,
+        }
+
+
 def _inputs(gateway: Any, analysis_date: str) -> dict[str, pd.DataFrame]:
     if callable(getattr(gateway, "scan_inputs", None)):
         values = gateway.scan_inputs(analysis_date)
@@ -51,7 +99,7 @@ def _inputs(gateway: Any, analysis_date: str) -> dict[str, pd.DataFrame]:
         return {str(key): _frame(value, str(key)) for key, value in values.items()}
 
     point = pd.Timestamp(analysis_date)
-    start = (point - pd.Timedelta(days=260)).strftime("%Y%m%d")
+    start = (point - pd.Timedelta(days=_DEFAULT_BAR_HISTORY_DAYS)).strftime("%Y%m%d")
     end = point.strftime("%Y%m%d")
     calendar = _frame(gateway.trade_calendar(start, end), "calendar")
     trade_list = _frame(gateway.trade_list(analysis_date), "trade_list")
@@ -75,10 +123,12 @@ def _inputs(gateway: Any, analysis_date: str) -> dict[str, pd.DataFrame]:
 def _calendar_dates(calendar: pd.DataFrame, point: pd.Timestamp) -> pd.DatetimeIndex:
     if "nature_date" in calendar.columns:
         dates = pd.DatetimeIndex(
-            pd.to_datetime(calendar["nature_date"], errors="coerce")
+            pd.to_datetime(calendar["nature_date"], format="%Y%m%d", errors="coerce")
         ).normalize()
     elif "date" in calendar.columns:
-        dates = pd.DatetimeIndex(pd.to_datetime(calendar["date"], errors="coerce")).normalize()
+        dates = pd.DatetimeIndex(
+            pd.to_datetime(calendar["date"], format="%Y%m%d", errors="coerce")
+        ).normalize()
     else:
         raise ValueError("calendar must contain nature_date or date")
     if any(pd.isna(dates)):
@@ -123,8 +173,14 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
     point_text = point.date().isoformat()
     values = _inputs(gateway, point.strftime("%Y%m%d"))
     calendar = _calendar_dates(values["calendar"], point)
-    raw = normalize_daily(values["raw_bars"], adjusted=False)
-    adjusted = normalize_daily(values["adjusted_bars"], adjusted=True)
+
+    def _drop_suspended(frame: pd.DataFrame) -> pd.DataFrame:
+        if "limit_up" in frame.columns:
+            return frame[pd.to_numeric(frame["limit_up"], errors="coerce").fillna(0) > 0].copy()
+        return frame
+
+    raw = normalize_daily(_drop_suspended(values["raw_bars"]), adjusted=False)
+    adjusted = normalize_daily(_drop_suspended(values["adjusted_bars"]), adjusted=True)
     scanned_symbols = set(raw["symbol"].astype(str))
     mismatch_symbols = corporate_action_mismatch_symbols(
         raw,
@@ -172,22 +228,40 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
             )
     eligible = eligible_with_membership
 
-    def evaluate(symbol: str, date: pd.Timestamp) -> PivotResult | None:
-        stock_panel = (
-            panel.loc[panel["symbol"].eq(symbol) & panel["date"].le(date)]
-            .sort_values("date")
-            .reset_index(drop=True)
+    panel_by_symbol: dict[str, pd.DataFrame] = {
+        symbol: grp.sort_values("date").reset_index(drop=True)
+        for symbol, grp in panel.groupby("symbol", sort=False)
+    }
+
+    # Pre-extract numpy arrays for fast base evaluation
+    arrays_by_symbol: dict[str, StockArrays] = {}
+    for symbol, grp in panel_by_symbol.items():
+        arrays_by_symbol[symbol] = StockArrays(
+            dates=grp["date"].values.astype("datetime64[ns]").astype("int64"),
+            adj_open=grp["adjusted_open"].to_numpy(dtype=float),
+            adj_high=grp["adjusted_high"].to_numpy(dtype=float),
+            adj_low=grp["adjusted_low"].to_numpy(dtype=float),
+            adj_close=grp["adjusted_close"].to_numpy(dtype=float),
+            raw_volume=grp["raw_volume"].to_numpy(dtype=float),
+            raw_amount=grp["raw_amount"].to_numpy(dtype=float),
+            raw_limit_up=grp["raw_limit_up"].to_numpy(dtype=float) if "raw_limit_up" in grp.columns else np.full(len(grp), np.nan),
         )
+
+    # Sorted int64 (nanoseconds) market dates array for numpy path
+    market_dates_ns: np.ndarray = calendar.values.astype("datetime64[ns]").astype("int64")
+
+    def evaluate(symbol: str, date: pd.Timestamp) -> PivotResult | None:
+        stock_arrays = arrays_by_symbol.get(symbol)
+        full = panel_by_symbol.get(symbol)
+        if full is None or stock_arrays is None:
+            return None
+        stock_panel = full.loc[full["date"].le(date)].reset_index(drop=True)
         analysis_rows = stock_panel.index[stock_panel["date"].eq(date)].tolist()
         if not analysis_rows:
             return None
         analysis_index = analysis_rows[0]
-        base = find_longest_base(
-            stock_panel,
-            date,
-            config.base,
-            expected_market_dates=calendar[calendar <= date],
-        )
+        date_ns = date.value
+        base = find_longest_base_np(stock_arrays, date_ns, market_dates_ns, config.base)
         pivot_context = PivotContext(
             panel=stock_panel,
             analysis_index=analysis_index,
@@ -252,6 +326,7 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
     ]
     while len(eligible_sets) < 3:
         eligible_sets.insert(0, set())
+    panel_today = panel.loc[panel["date"].eq(point)].set_index("symbol")["prior_amount_ma20"]
     sectors: list[SectorResult] = []
     for code, group in active.groupby("l2_code", sort=True):
         members = set(group["stock_symbol"].astype(str))
@@ -263,21 +338,9 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
             symbol: value for symbol, value in signal_qualities.items() if symbol in members
         }
         member_amounts = {
-            symbol: float(
-                panel.loc[
-                    panel["symbol"].eq(symbol) & panel["date"].eq(point),
-                    "prior_amount_ma20",
-                ].iloc[0]
-            )
+            symbol: float(panel_today[symbol])
             for symbol in members
-            if not panel.loc[
-                panel["symbol"].eq(symbol) & panel["date"].eq(point), "prior_amount_ma20"
-            ].empty
-            and pd.notna(
-                panel.loc[
-                    panel["symbol"].eq(symbol) & panel["date"].eq(point), "prior_amount_ma20"
-                ].iloc[0]
-            )
+            if symbol in panel_today.index and pd.notna(panel_today[symbol])
         }
         amount_ranks = pd.Series(member_amounts, dtype=float).rank(
             method="min", ascending=False, pct=True
@@ -325,7 +388,7 @@ def run_scan(analysis_date: str, *, gateway: Any, config: RuleConfig) -> ScanRes
             industry_name=str(group["l2_name"].iloc[0]) if "l2_name" in group else str(code),
             analysis_date=point_text,
         )
-        sectors.append(classify_sector(sector_context))
+        sectors.append(classify_sector(sector_context, rules=config.group))
 
     return ScanResult(
         analysis_date=point_text,

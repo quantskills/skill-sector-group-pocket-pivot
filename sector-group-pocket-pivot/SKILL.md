@@ -2,7 +2,19 @@
 name: sector-group-pocket-pivot
 description: Use when developing, scanning, replaying, or validating the sector-group Pocket Pivot workflow with the repository's declared rules and data boundary.
 license: GPL-3.0-only
-tags: [quant, equities, sector, pocket-pivot, validation]
+metadata:
+  organization: QuantSkills
+  organization_url: https://github.com/quantskills
+  repository: skill-sector-group-pocket-pivot
+  repository_url: https://github.com/quantskills/skill-sector-group-pocket-pivot
+  current_repository: skill-sector_group_pocket_pivot
+  current_repository_url: https://github.com/quantskills/skill-sector_group_pocket_pivot
+  recommended_repository: skill-sector-group-pocket-pivot
+  recommended_repository_url: https://github.com/quantskills/skill-sector-group-pocket-pivot
+  maintainer: Community-maintained by this repository
+  project_type: skill
+  community_status: community research tooling; not officially endorsed
+  data_boundary: PandaData gateway or offline fixtures only
 ---
 
 # Sector Group Pocket Pivot Runtime Contract
@@ -32,6 +44,11 @@ The canonical input names, point-in-time membership rules, indicator separation,
 state priorities, and output schema are documented in `references/`. Do not
 replace raw liquidity fields with adjusted prices or use future membership and
 price information in a historical decision.
+
+Treat `config/defaults.yml` as the sole source of truth for base, pivot, group,
+and scoring thresholds. Do not duplicate those values in prompts or runtime
+code. The current repository name retains underscores; metadata separately
+records the community-recommended hyphenated name.
 
 ## Evidence boundary
 

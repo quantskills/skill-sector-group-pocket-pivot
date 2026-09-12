@@ -31,10 +31,10 @@ def _authenticated_sdk(sdk: Any, username: str, password: str) -> Any:
     return sdk
 
 
-def _symbols(symbols: Sequence[str] | str) -> str:
+def _symbols(symbols: Sequence[str] | str) -> list[str] | str:
     if isinstance(symbols, str):
         return symbols
-    return ",".join(str(symbol) for symbol in symbols)
+    return [str(symbol) for symbol in symbols]
 
 
 def _gateway_error(message: str) -> GatewayError:
@@ -111,6 +111,25 @@ class PandaDataGateway:
     def stock_bars(
         self, symbols: Sequence[str] | str, start_date: str, end_date: str
     ) -> tuple[Any, Any]:
+        # Two feeds are pulled and returned together:
+        #   * get_stock_daily      -> unadjusted (raw) bars
+        #   * get_stock_daily_pre  -> forward-adjusted (前复权 / qfq) bars
+        # The domain layer analyzes PRICE on the adjusted feed (base construction,
+        # contraction, pivot location, MA extension, ATR-required return) and
+        # analyzes VOLUME/AMOUNT on the raw feed (volume should never be
+        # back-adjusted; liquidity gates use true traded value). The raw feed also
+        # drives corporate-action consistency checks (align_bars /
+        # corporate_action_mismatch_symbols) that reject symbols whose adjustment
+        # factors disagree.
+        #
+        # Note on `st=True`: the market-breadth reference passes st=True to
+        # get_stock_daily_pre, but it pulls only that single feed. Here the two
+        # feeds are joined one-to-one in align_bars (how="outer" + a "both" guard
+        # that raises on any unmatched symbol/date). Passing st=True to only one
+        # feed would desync the symbol sets and break that join; passing it to
+        # both would merely widen the candidate set with ST/delisted names that
+        # eligible_symbols filters out anyway — no change to emitted signals, just
+        # extra rows against the row quota. So it is deliberately omitted.
         symbol = _symbols(symbols)
         date_range = f"{start_date}..{end_date}"
         raw = self._request(
@@ -137,17 +156,19 @@ class PandaDataGateway:
             symbol = [str(item) for item in symbols]
         return self._request(
             "get_stock_detail",
-            _symbols(symbols),
+            str(symbol)[:60],
             symbol=symbol,
             fields=[],
             status=None,
         )
 
     def status_changes(self, symbols: Sequence[str] | str, start_date: str, end_date: str) -> Any:
+        # get_stock_status_change does not accept comma-joined symbol lists;
+        # fetch the full market and let the caller filter.
         return self._request(
             "get_stock_status_change",
             f"{start_date}..{end_date}",
-            symbol=_symbols(symbols),
+            symbol=None,
             start_date=start_date,
             end_date=end_date,
         )

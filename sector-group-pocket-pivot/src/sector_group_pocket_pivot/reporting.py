@@ -54,7 +54,10 @@ def _sector_summary(sector: SectorResult) -> dict[str, Any]:
     }
 
 
-def build_sector_summary(result: ScanResult) -> dict[str, Any]:
+def build_sector_summary(
+    result: ScanResult,
+    strict_by_sector: dict[str, list[dict[str, str]]] | None = None,
+) -> dict[str, Any]:
     """Build the closed-world JSON contract from typed scan fields only."""
     if not isinstance(result, ScanResult):
         raise TypeError("build_sector_summary expects ScanResult")
@@ -63,6 +66,7 @@ def build_sector_summary(result: ScanResult) -> dict[str, Any]:
         for record in result.stock_rejections
         for symbol, reason in record.items()
     ]
+    sector_stocks = strict_by_sector or {}
     summary = {
         "schema_version": "1.0",
         "analysis_date": result.analysis_date,
@@ -74,7 +78,10 @@ def build_sector_summary(result: ScanResult) -> dict[str, Any]:
             "rejected": result.quality_metrics.get("rejected", len(rejections)),
             "sector_count": len(result.sectors),
         },
-        "sectors": [_sector_summary(sector) for sector in result.sectors],
+        "sectors": [
+            {**_sector_summary(sector), "signal_stocks": sector_stocks.get(sector.industry_code, [])}
+            for sector in result.sectors
+        ],
         "stock_rejections": rejections,
         "quality_metrics": {
             "scanned": result.quality_metrics.get("scanned", 0),
@@ -113,6 +120,13 @@ def render_markdown(summary: dict[str, Any]) -> str:
                 "- 警告：" + ("；".join(sector["warnings"]) if sector["warnings"] else "无"),
             ]
         )
+        signal_stocks = sector.get("signal_stocks", [])
+        if signal_stocks:
+            stock_parts = [
+                f"{s['symbol']}({s['name']})" if s.get("name") else s["symbol"]
+                for s in signal_stocks
+            ]
+            lines.append(f"- 口袋支点个股：{' '.join(stock_parts)}")
     lines.extend(["", f"免责声明：{summary['disclaimer']}"])
     return "\n".join(lines) + "\n"
 

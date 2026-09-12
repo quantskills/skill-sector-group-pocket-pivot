@@ -92,8 +92,13 @@ def publish_scan(
     output_root: Path,
     *,
     metadata: Mapping[str, Any] | None = None,
+    archive_name: str | None = None,
 ) -> dict[str, Any]:
-    """Validate and atomically replace ``output_root/latest``."""
+    """Validate and atomically replace ``output_root/latest``.
+
+    If ``archive_name`` is given, also write a date-stamped copy to
+    ``output_root/<archive_name>/`` so multi-day range results are preserved.
+    """
     root = Path(output_root)
     root.mkdir(parents=True, exist_ok=True)
     stage_path = Path(tempfile.mkdtemp(prefix=".scan-", dir=root))
@@ -128,6 +133,12 @@ def publish_scan(
             raise
         if backup.exists():
             shutil.rmtree(backup, ignore_errors=True)
+        # Write date-stamped archive copy if requested
+        if archive_name is not None:
+            archive_dir = root / archive_name
+            if archive_dir.exists():
+                shutil.rmtree(archive_dir)
+            shutil.copytree(latest, archive_dir)
         return manifest
     except PublicationError:
         raise

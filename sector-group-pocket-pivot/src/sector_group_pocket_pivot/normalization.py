@@ -89,7 +89,11 @@ def normalize_daily(frame: pd.DataFrame, *, adjusted: bool) -> pd.DataFrame:
         if (result[["volume", "amount"]] < 0).any().any():
             raise DataContractError("raw liquidity fields must be non-negative")
 
-    return result.sort_values(list(_KEY_COLUMNS), kind="mergesort").reset_index(drop=True)
+    return (
+        result.loc[:, list(required)]
+        .sort_values(list(_KEY_COLUMNS), kind="mergesort")
+        .reset_index(drop=True)
+    )
 
 
 def align_bars(
@@ -151,8 +155,9 @@ def align_bars(
     for column in _PRICE_COLUMNS:
         output[f"adjusted_{column}"] = merged[f"{column}_adjusted"]
         output[f"adjustment_factor_{column}"] = factors[column]
-    for column in ("volume", "amount", "trade_status", "limit_up", "limit_down", "pre_close"):
-        output[f"raw_{column}"] = merged[column]
+    for column in ("volume", "trade_status", "limit_up", "limit_down", "pre_close"):
+        output[f"raw_{column}"] = merged[f"{column}"]
+    output["raw_amount"] = merged["amount"]
     output["adjustment_factor"] = factors["close"]
     return output.sort_values(list(_KEY_COLUMNS), kind="mergesort").reset_index(drop=True)
 

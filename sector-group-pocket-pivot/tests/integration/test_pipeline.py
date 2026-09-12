@@ -233,3 +233,33 @@ def test_fixture_pipeline_reports_corporate_action_mismatch() -> None:
     assert {record["S00"] for record in result.stock_rejections if "S00" in record} == {
         "CORPORATE_ACTION_MISMATCH"
     }
+
+
+from sector_group_pocket_pivot.pipeline import RangeCache
+from sector_group_pocket_pivot.pipeline import run_scan as _run_scan_direct
+
+
+def test_range_cache_serves_multiple_dates_without_repeated_pulls() -> None:
+    """RangeCache.scan_inputs 对多个日期复用同一份数据，不重复请求。"""
+    base = OfflineGateway()
+    first = base.scan_inputs("20260812")
+    # 合并两天的 trade_list
+    second = base.scan_inputs("20260811")
+    cache = RangeCache(
+        calendar=first["calendar"],
+        trade_list=pd.concat([
+            second["trade_list"],
+            first["trade_list"],
+        ], ignore_index=True),
+        details=first["details"],
+        status_changes=first["status_changes"],
+        memberships=first["memberships"],
+        raw_bars=first["raw_bars"],
+        adjusted_bars=first["adjusted_bars"],
+    )
+    result_1 = _run_scan_direct("20260811", gateway=cache, config=DEFAULTS)
+    result_2 = _run_scan_direct("20260812", gateway=cache, config=DEFAULTS)
+    assert result_1.analysis_date == "2026-08-11"
+    assert result_2.analysis_date == "2026-08-12"
+    sector_2 = next(s for s in result_2.sectors if s.sector_code == "801730")
+    assert sector_2.state.value == "DAILY_GROUP_RESONANCE"
