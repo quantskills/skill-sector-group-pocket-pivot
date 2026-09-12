@@ -65,7 +65,9 @@ Validated scan artifacts are published under
 production output only after manifest validation. Preserve the analysis date,
 rule version, data version, and configuration digest when citing an artifact.
 The directory name describes the publication layout and is not a claim of
-production readiness.
+production readiness. Generated production artifacts are excluded from Git;
+regenerate them with the active rules and validate their manifests before
+publishing.
 
 ## Evidence and limitations
 

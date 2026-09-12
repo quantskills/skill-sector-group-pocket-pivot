@@ -1,5 +1,6 @@
 .venv/
 .DS_Store
+.superpowers/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -33,12 +34,10 @@ production-payloads/**
 !production-payloads/**/
 !production-payloads/**/.gitkeep
 
-# Generated production output — data files should not be committed
+# Generated production output — regenerate after validating the active rule version
 sector-group-pocket-pivot-production/**
 !sector-group-pocket-pivot-production/
 !sector-group-pocket-pivot-production/**/.gitkeep
-!sector-group-pocket-pivot-production/*/MANIFEST.json
-!sector-group-pocket-pivot-production/*/report.md
 !sector-group-pocket-pivot-production/latest/.gitkeep
 
 !**/.gitkeep

@@ -38,7 +38,7 @@ Online mode requires an explicit `--online` flag and user-supplied PandaData cre
 
 Scan outputs carry the rule version, data version, analysis date, coverage, sector states, quality metrics, statistical metrics, warnings, and disclaimer. When citing a result, report count/rate, quality, and statistical evidence separately, and validate the publication manifest and hashes first.
 
-The directory name `sector-group-pocket-pivot-production/` describes the publication layout for research artifacts. It does not mean that the outputs have been live-trading validated or are production-ready.
+The directory name `sector-group-pocket-pivot-production/` describes the publication layout for research artifacts. It does not mean that the outputs have been live-trading validated or are production-ready. The directory is a local generated-artifact area and is currently excluded from Git; regenerate it with the active rules and pass manifest validation before publishing.
 
 ## Known limitations and risk boundaries
 

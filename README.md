@@ -38,7 +38,7 @@ uv run python sector-group-pocket-pivot/scripts/event_study.py --offline --offli
 
 扫描输出包含规则版本、数据版本、分析日期、覆盖率、行业状态、质量指标、统计指标、警告和免责声明。引用结果时分别报告数量/比例、质量和统计证据，并先验证发布 manifest 与哈希。
 
-目录名 `sector-group-pocket-pivot-production/` 仅表示已发布的研究产物格式，不表示这些结果已经过实盘验证或可以直接用于生产交易。
+目录名 `sector-group-pocket-pivot-production/` 仅表示已发布的研究产物格式，不表示这些结果已经过实盘验证或可以直接用于生产交易。该目录属于本地生成产物，当前不纳入 Git 提交；应在使用当前规则重新生成并通过 manifest 校验后再发布。
 
 ## 已知限制与风险边界
 
