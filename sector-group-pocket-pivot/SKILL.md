@@ -7,8 +7,8 @@ metadata:
   organization_url: https://github.com/quantskills
   repository: skill-sector-group-pocket-pivot
   repository_url: https://github.com/quantskills/skill-sector-group-pocket-pivot
-  current_repository: skill-sector_group_pocket_pivot
-  current_repository_url: https://github.com/quantskills/skill-sector_group_pocket_pivot
+  current_repository: skill-sector-group-pocket-pivot
+  current_repository_url: https://github.com/quantskills/skill-sector-group-pocket-pivot
   recommended_repository: skill-sector-group-pocket-pivot
   recommended_repository_url: https://github.com/quantskills/skill-sector-group-pocket-pivot
   maintainer: Community-maintained by this repository
@@ -47,8 +47,7 @@ price information in a historical decision.
 
 Treat `config/defaults.yml` as the sole source of truth for base, pivot, group,
 and scoring thresholds. Do not duplicate those values in prompts or runtime
-code. The current repository name retains underscores; metadata separately
-records the community-recommended hyphenated name.
+code.
 
 ## Evidence boundary
 

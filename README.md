@@ -8,7 +8,7 @@
 
 这是社区研究工具，不代表 QuantSkills、PandaData、Codex、Claude Code、Hermes、OpenClaw 或任何数据提供方的官方背书。当前仓库未声明已通过外部社区收录或人工审查。
 
-当前发布仓库是 `quantskills/skill-sector_group_pocket_pivot`。该名称沿用现有下划线命名；QuantSkills 社区规范推荐的仓库名是 `skill-sector-group-pocket-pivot`。仓库位置或组织成员身份不表示官方认可、认证或生产可用。
+当前发布仓库是 `quantskills/skill-sector-group-pocket-pivot`，符合 QuantSkills 社区的小写连字符命名规范。仓库位置或组织成员身份不表示官方认可、认证或生产可用。
 
 维护方式：由本仓库贡献者共同维护。许可证：`GPL-3.0-only`，详见 `LICENSE`。
 

@@ -9,8 +9,8 @@ metadata:
   upstream_organization_url: https://github.com/quantskills
   repository: skill-sector-group-pocket-pivot
   repository_url: https://github.com/quantskills/skill-sector-group-pocket-pivot
-  current_repository: skill-sector_group_pocket_pivot
-  current_repository_url: https://github.com/quantskills/skill-sector_group_pocket_pivot
+  current_repository: skill-sector-group-pocket-pivot
+  current_repository_url: https://github.com/quantskills/skill-sector-group-pocket-pivot
   recommended_repository: skill-sector-group-pocket-pivot
   recommended_repository_url: https://github.com/quantskills/skill-sector-group-pocket-pivot
   maintainer: Community-maintained by this repository
@@ -27,11 +27,6 @@ aggregating them into Shenwan Level-2 sector-group states. It supports
 deterministic offline scans and replays from declared fixtures, plus an explicit
 online validation path through the PandaData gateway when credentials and
 permission are available.
-
-The current repository name retains underscores and therefore does not follow
-the community's recommended hyphenated naming convention. The recommended name
-is recorded separately in metadata. This naming exception does not change the
-project's community, unreviewed status.
 
 ## Methodology background and adaptation
 

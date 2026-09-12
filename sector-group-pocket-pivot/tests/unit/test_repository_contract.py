@@ -37,7 +37,7 @@ def test_skill_metadata_is_community_compliant() -> None:
     assert manifest["type"] == "skill"
     assert manifest["organization"] == "QuantSkills"
     assert manifest["recommended_repository"] == "skill-sector-group-pocket-pivot"
-    assert manifest["current_repository"] == "skill-sector_group_pocket_pivot"
+    assert manifest["current_repository"] == "skill-sector-group-pocket-pivot"
     assert manifest["maintainer"] == "Community-maintained by this repository"
     assert "Gil Morales and Chris Kacher" in manifest["rule_attribution"]
     assert "adapted" in manifest["rule_attribution"].lower()

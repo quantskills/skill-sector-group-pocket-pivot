@@ -8,7 +8,7 @@ The repository provides reproducible offline scans, offline replays, offline val
 
 This is community research tooling. It is not an official endorsement by QuantSkills, PandaData, Codex, Claude Code, Hermes, OpenClaw, or any data provider. The repository does not claim external registry acceptance or manual review.
 
-The current publication repository is `quantskills/skill-sector_group_pocket_pivot`. Its name retains the existing underscores; the QuantSkills community naming convention recommends `skill-sector-group-pocket-pivot`. Repository placement or organization membership does not imply official recognition, certification, or production readiness.
+The current publication repository is `quantskills/skill-sector-group-pocket-pivot`, which follows the QuantSkills lowercase, hyphenated naming convention. Repository placement or organization membership does not imply official recognition, certification, or production readiness.
 
 Maintenance: community-maintained by contributors to this repository. License: `GPL-3.0-only`; see `LICENSE`.
 
