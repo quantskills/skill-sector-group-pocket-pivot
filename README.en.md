@@ -52,3 +52,6 @@ The directory name `sector-group-pocket-pivot-production/` describes the publica
 This project is for research and education only. It is not investment advice, does not promise returns, and does not guarantee data completeness, signal validity, execution quality, or future performance.
 
 See `SKILL.md`, the inner runtime contract, and `references/` for the detailed boundaries.
+
+
+Pandadata compatibility maintenance: [abgyjaguo](https://github.com/abgyjaguo). Existing authorship is retained.

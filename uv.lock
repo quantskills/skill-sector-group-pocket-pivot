@@ -965,7 +965,7 @@ wheels = [
 
 [[package]]
 name = "panda-data"
-version = "0.0.14"
+version = "1.0.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "duckdb" },
@@ -981,9 +981,9 @@ dependencies = [
     { name = "websockets", version = "17.0.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ff/60/c78d0524e2942902034286d31b48921dd6bdd2741d95a4c5708004559632/panda_data-0.0.14.tar.gz", hash = "sha256:df17e6fa855618e2d92c73d9026b0e7402f7381caf002ea51d58742bee4104aa", size = 116492, upload-time = "2026-08-12T12:06:54.818Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b0/c8/10ae5b7b4bfb99f5ed8010c04f3d5720ccc2287c81026ffd53b5c2d06d05/panda_data-1.0.6.tar.gz", hash = "sha256:5e0f26040ace0083012ade3796555aaa29b082adee155f6a635443fe3ee787fc", size = 162152, upload-time = "2026-11-04T03:02:42.49Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9e/c3/f074910e8e7809a2abc6d60124a4a4e4dd196e0bd2159416a41e30fd0c60/panda_data-0.0.14-py3-none-any.whl", hash = "sha256:514a50da95992aeb52ba53332ba825dd0dfd66c0793f59b6025f4e97ba6c2b59", size = 125426, upload-time = "2026-08-12T12:06:52.98Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/b6/878bb5035087c6ef79623bec68978f72b96dde420567cd518fbb33157fb2/panda_data-1.0.6-py3-none-any.whl", hash = "sha256:5437a54546946ca5dd3a24ec074d05342518f22310f04403e01adb4d034ce15f", size = 185820, upload-time = "2026-11-04T03:02:40.789Z" },
 ]
 
 [[package]]
@@ -1855,7 +1855,7 @@ requires-dist = [
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.11" },
     { name = "numpy", specifier = ">=1.26" },
-    { name = "panda-data", specifier = ">=0.0.14" },
+    { name = "panda-data", specifier = "==1.0.6" },
     { name = "pandas", specifier = ">=2.2" },
     { name = "pandas-stubs", marker = "extra == 'dev'", specifier = ">=2.2" },
     { name = "pyarrow", specifier = ">=16" },

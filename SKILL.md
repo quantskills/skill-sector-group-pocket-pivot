@@ -83,3 +83,7 @@ does not promise returns, and is not an official endorsement by QuantSkills,
 PandaData, Codex, Claude Code, Hermes, OpenClaw, or any data provider. Community
 listing or repository presence is not an endorsement. See the inner Skill and
 `references/` for the detailed data, rule, and manual-validation boundaries.
+
+## Pandadata compatibility
+
+[Pandadata 1.0.6 compatibility](references/pandadata-compatibility.md) — exact SDK baseline, validation scope, and shared guidance for all supported agent runtimes.

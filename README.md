@@ -52,3 +52,6 @@ uv run python sector-group-pocket-pivot/scripts/event_study.py --offline --offli
 本项目仅供研究与教育，不构成投资建议，不承诺收益，也不保证数据完整、信号有效、执行质量或未来表现。
 
 详见英文说明 `README.en.md`、根入口 `SKILL.md`、内层运行契约和 `references/`。
+
+
+Pandadata 兼容维护：[abgyjaguo](https://github.com/abgyjaguo)，保留原项目作者署名。
